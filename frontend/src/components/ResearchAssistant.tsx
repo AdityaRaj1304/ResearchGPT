@@ -1,4 +1,5 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   Search,
   Sparkles,
@@ -8,11 +9,31 @@ import {
   Loader2,
   AlertCircle,
   FileText,
+  Bookmark,
+  Check,
 } from "lucide-react";
 import { researchApi } from "../api/client";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import type { CollectionType, StrategyType, QueryResponse } from "../types/api";
 
-export const ResearchAssistant: React.FC = () => {
+export interface ResearchPreset {
+  query: string;
+  collection: CollectionType;
+  strategy: StrategyType;
+  nonce: number;
+}
+
+interface ResearchAssistantProps {
+  user?: User | null;
+  onOpenAuth?: () => void;
+  preset?: ResearchPreset | null;
+}
+
+export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
+  user,
+  onOpenAuth,
+  preset,
+}) => {
   const [query, setQuery] = useState(
     "How does semantic chunking compare to fixed-size token windows for long-context retrieval?"
   );
@@ -24,8 +45,44 @@ export const ResearchAssistant: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QueryResponse | null>(null);
   const [activeChunkIndex, setActiveChunkIndex] = useState<number | null>(null);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [savedOk, setSavedOk] = useState<boolean>(false);
 
   const chunkRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (!preset) return;
+    if (preset.query) setQuery(preset.query);
+    setCollection(preset.collection);
+    setStrategy(preset.strategy);
+  }, [preset]);
+
+  const handleSaveResult = async () => {
+    if (!result) return;
+    if (!user) {
+      onOpenAuth?.();
+      return;
+    }
+    if (!supabase) return;
+    setSaving(true);
+    try {
+      const { error: insertErr } = await supabase.from("saved_queries").insert({
+        user_id: user.id,
+        query_text: result.query,
+        chroma_collection: result.collection,
+        strategy: result.strategy,
+        top_k: result.top_k,
+        answer: result.answer,
+        chunks: result.chunks,
+      });
+      if (!insertErr) {
+        setSavedOk(true);
+        setTimeout(() => setSavedOk(false), 3000);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,9 +300,31 @@ export const ResearchAssistant: React.FC = () => {
                     Grounded Literature Synthesis
                   </h3>
                 </div>
-                <span className="text-xs font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                  {result.answer ? "Groq Llama-3.3-70B" : "Retrieval Only Mode"}
-                </span>
+                <div className="flex items-center gap-2">
+                  {isSupabaseConfigured && (
+                    <button
+                      type="button"
+                      onClick={handleSaveResult}
+                      disabled={saving}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {savedOk ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          Saved
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark className="w-3.5 h-3.5" />
+                          {user ? "Save Result" : "Sign in to Save"}
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <span className="text-xs font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                    {result.answer ? "Groq Llama-3.3-70B" : "Retrieval Only Mode"}
+                  </span>
+                </div>
               </div>
 
               <div className="prose prose-invert max-w-none text-slate-200 leading-relaxed whitespace-pre-line text-sm font-sans">

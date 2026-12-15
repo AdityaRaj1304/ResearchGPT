@@ -1,4 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   BookOpen,
   BarChart3,
@@ -7,21 +8,32 @@ import {
   CheckCircle,
   ExternalLink,
   Loader2,
+  Bookmark,
+  LogIn,
+  LogOut,
+  User as UserIcon,
 } from "lucide-react";
 import { researchApi } from "./api/client";
-import type { HealthResponse } from "./types/api";
+import { supabase, isSupabaseConfigured } from "./lib/supabase";
+import AuthModal from "./components/AuthModal";
+import type { ResearchPreset } from "./components/ResearchAssistant";
+import type { HealthResponse, CollectionType, StrategyType } from "./types/api";
 
 const ResearchAssistant = lazy(() => import("./components/ResearchAssistant"));
 const BenchmarkExplorer = lazy(() => import("./components/BenchmarkExplorer"));
 const RetrievalLab = lazy(() => import("./components/RetrievalLab"));
 const SystemOverview = lazy(() => import("./components/SystemOverview"));
+const SavedCollections = lazy(() => import("./components/SavedCollections"));
 
-type TabType = "assistant" | "benchmarks" | "lab" | "system";
+type TabType = "assistant" | "benchmarks" | "lab" | "saved" | "system";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>("assistant");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [checkingHealth, setCheckingHealth] = useState<boolean>(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [assistantPreset, setAssistantPreset] = useState<ResearchPreset | null>(null);
 
   useEffect(() => {
     researchApi
@@ -34,6 +46,38 @@ export const App: React.FC = () => {
       })
       .finally(() => setCheckingHealth(false));
   }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+  };
+
+  const handleLoadSavedQuery = (
+    query: string,
+    collection: CollectionType,
+    strategy: StrategyType
+  ) => {
+    setAssistantPreset({
+      query,
+      collection,
+      strategy,
+      nonce: Date.now(),
+    });
+    setActiveTab("assistant");
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -100,6 +144,34 @@ export const App: React.FC = () => {
             >
               arXiv Index <ExternalLink className="w-3 h-3" />
             </a>
+
+            {isSupabaseConfigured && (
+              user ? (
+                <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-full">
+                    <UserIcon className="w-3.5 h-3.5 text-indigo-400" />
+                    <span className="max-w-[140px] truncate">{user.email}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    title="Sign Out"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Sign In
+                </button>
+              )
+            )}
           </div>
         </div>
       </header>
@@ -149,6 +221,19 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setActiveTab("saved")}
+              className={`flex items-center gap-2 py-3 px-3 text-xs sm:text-sm font-medium border-b-2 transition cursor-pointer ${
+                activeTab === "saved"
+                  ? "border-indigo-500 text-indigo-400 font-semibold"
+                  : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-700"
+              }`}
+            >
+              <Bookmark className="w-4 h-4" />
+              Saved
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("system")}
               className={`flex items-center gap-2 py-3 px-3 text-xs sm:text-sm font-medium border-b-2 transition cursor-pointer ${
                 activeTab === "system"
@@ -178,12 +263,30 @@ export const App: React.FC = () => {
             </div>
           }
         >
-          {activeTab === "assistant" && <ResearchAssistant />}
+          {activeTab === "assistant" && (
+            <ResearchAssistant
+              user={user}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              preset={assistantPreset}
+            />
+          )}
           {activeTab === "benchmarks" && <BenchmarkExplorer />}
           {activeTab === "lab" && <RetrievalLab />}
+          {activeTab === "saved" && (
+            <SavedCollections
+              user={user}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onLoadQuery={handleLoadSavedQuery}
+            />
+          )}
           {activeTab === "system" && <SystemOverview />}
         </Suspense>
       </main>
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+      />
 
       {/* Footer */}
       <footer className="border-t border-slate-800/80 bg-slate-950 py-6 text-xs text-slate-500">
