@@ -133,11 +133,19 @@ export const RetrievalLab: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <header className="space-y-1.5">
-        <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-accent font-medium">
+          <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border whitespace-nowrap shrink-0">
+            Live Ablation
+          </span>
+          <span className="font-serif italic text-[14px] text-ink-secondary">
+            Multi-stage pipeline profiler
+          </span>
+        </div>
+        <h1 className="font-serif text-[30px] sm:text-[36px] font-semibold text-ink-primary tracking-[-0.025em] leading-[1.14]">
           Retrieval Pipeline Ablation Lab
         </h1>
-        <p className="text-sm text-ink-secondary max-w-2xl">
+        <p className="text-[14px] text-ink-secondary max-w-2xl leading-relaxed">
           Run live multi-pipeline experiments to measure embedding, HNSW dense search, BM25 sparse scoring, Reciprocal Rank Fusion, and cross-encoder reranking side by side.
         </p>
       </header>
@@ -161,7 +169,7 @@ export const RetrievalLab: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Enter a technical query to benchmark across pipelines..."
-            className="w-full bg-surface border border-hairline-strong rounded-lg px-4 py-2.5 text-sm text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent transition"
+            className="w-full bg-surface border border-hairline-strong rounded-xl px-4 py-3 text-[15px] text-ink-primary placeholder-ink-muted shadow-command focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all duration-200"
           />
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-ink-muted mr-1">Samples:</span>
@@ -378,33 +386,37 @@ export const RetrievalLab: React.FC = () => {
             How the retrieval stages execute
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline">
-            <div className="py-4 sm:pr-5 space-y-1">
-              <div className="text-xs font-semibold text-ink-primary">
-                1. Dense Bi-Encoder
+            <div className="py-4 sm:pr-5 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-accent-soft text-accent font-semibold">01</span>
+                <span className="text-xs font-semibold text-ink-primary">Dense Bi-Encoder</span>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed">
                 Embeds the query with BAAI/bge-small-en-v1.5 (384d) and queries ChromaDB HNSW cosine space.
               </p>
             </div>
-            <div className="py-4 sm:px-5 space-y-1">
-              <div className="text-xs font-semibold text-ink-primary">
-                2. Sparse BM25
+            <div className="py-4 sm:px-5 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-sage-soft text-sage font-semibold">02</span>
+                <span className="text-xs font-semibold text-ink-primary">Sparse BM25</span>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed">
                 Scores exact lexical overlap over the collection&apos;s in-memory BM25Okapi inverted index.
               </p>
             </div>
-            <div className="py-4 sm:px-5 space-y-1">
-              <div className="text-xs font-semibold text-ink-primary">
-                3. Reciprocal Rank Fusion
+            <div className="py-4 sm:px-5 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-inset text-ink-primary font-semibold">03</span>
+                <span className="text-xs font-semibold text-ink-primary">Reciprocal Rank Fusion</span>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed">
                 Merges top-20 dense and top-20 sparse ranks via RRF (k=60) with sub-millisecond overhead.
               </p>
             </div>
-            <div className="py-4 sm:pl-5 space-y-1">
-              <div className="text-xs font-semibold text-ink-primary">
-                4. Cross-Encoder Rerank
+            <div className="py-4 sm:pl-5 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-ochre-soft text-ochre font-semibold">04</span>
+                <span className="text-xs font-semibold text-ink-primary">Cross-Encoder Rerank</span>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed">
                 Evaluates full token-level cross-attention using ms-marco-MiniLM-L-6-v2 on CPU.
@@ -445,7 +457,7 @@ export const RetrievalLab: React.FC = () => {
                 </span>
               </div>
 
-              <div className="bg-surface border border-hairline rounded-lg p-4 sm:p-5 h-72 w-full">
+              <div className="bg-surface border border-hairline rounded-xl p-4 sm:p-5 h-72 w-full shadow-paper">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={stageChartData}
@@ -542,7 +554,7 @@ export const RetrievalLab: React.FC = () => {
                 return (
                   <article
                     key={`${comp.collection}-${comp.strategy}-${idx}`}
-                    className="bg-surface border border-hairline rounded-lg p-5 flex flex-col justify-between space-y-4"
+                    className="bg-surface border border-hairline rounded-xl p-5 flex flex-col justify-between space-y-4 shadow-paper"
                   >
                     <div className="space-y-3.5">
                       <div className="flex items-start justify-between gap-2 border-b border-hairline pb-3">

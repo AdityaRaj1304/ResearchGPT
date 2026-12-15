@@ -191,11 +191,19 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
   if (!user) {
     return (
       <div className="space-y-8">
-        <header className="space-y-1.5 border-b border-hairline pb-5">
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+        <header className="space-y-2 border-b border-hairline pb-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-accent font-medium">
+            <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border whitespace-nowrap shrink-0">
+              Research Archive
+            </span>
+            <span className="font-serif italic text-[14px] text-ink-secondary">
+              Supabase PostgreSQL &amp; RLS
+            </span>
+          </div>
+          <h1 className="font-serif text-[30px] sm:text-[36px] font-semibold text-ink-primary tracking-[-0.025em] leading-[1.14]">
             Saved Research Library
           </h1>
-          <p className="text-sm text-ink-secondary">
+          <p className="text-[14px] text-ink-secondary">
             Organize collection presets and archive synthesized research briefs with source excerpts.
           </p>
         </header>
@@ -226,11 +234,19 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
     <div className="space-y-8">
       {/* Page Header */}
       <header className="border-b border-hairline pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-accent font-medium">
+            <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border whitespace-nowrap shrink-0">
+              Research Archive
+            </span>
+            <span className="font-serif italic text-[14px] text-ink-secondary">
+              Synced workspace library
+            </span>
+          </div>
+          <h1 className="font-serif text-[30px] sm:text-[36px] font-semibold text-ink-primary tracking-[-0.025em] leading-[1.14]">
             Saved Research Library
           </h1>
-          <p className="text-sm text-ink-secondary">
+          <p className="text-[14px] text-ink-secondary">
             {collections.length} collection{" "}
             {collections.length === 1 ? "preset" : "presets"} · {queries.length}{" "}
             archived {queries.length === 1 ? "query" : "queries"}
@@ -544,13 +560,13 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
                       </button>
 
                       {isExpanded && (
-                        <div className="mt-3 bg-surface border border-hairline rounded-lg p-5 space-y-5">
+                        <div className="mt-3 bg-surface border border-hairline rounded-xl p-5 space-y-5 shadow-paper">
                           {q.answer && (
                             <div className="space-y-1.5">
                               <div className="text-xs font-semibold text-ink-secondary">
                                 Synthesized brief
                               </div>
-                              <div className="font-serif text-[15px] leading-[1.75] text-ink-primary whitespace-pre-line">
+                              <div className="font-serif text-[16px] leading-[1.78] text-ink-primary whitespace-pre-line">
                                 {q.answer}
                               </div>
                             </div>

@@ -4,53 +4,59 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: 250 249 246;        /* #FAF9F6 warm archival off-white */
-  --bg-surface: 255 255 255;       /* #FFFFFF crisp paper surface */
-  --bg-inset: 242 240 235;         /* #F2F0EB warm stone tint */
-  --border-hairline: 228 225 218;  /* #E4E1DA subtle hairline */
-  --border-strong: 205 200 190;    /* #CDC8BE interactive border */
-  --text-primary: 24 25 27;        /* #18191B deep charcoal ink */
-  --text-secondary: 85 90 99;      /* #555A63 readable secondary */
-  --text-muted: 120 125 135;       /* #787D87 muted metadata */
-  --accent: 15 98 122;             /* #0F627A academic teal-cobalt */
-  --accent-hover: 11 79 99;        /* #0B4F63 */
+  --bg-canvas: 247 245 240;        /* #F7F5F0 warm archival parchment */
+  --bg-surface: 255 255 255;       /* #FFFFFF crisp manuscript paper */
+  --bg-inset: 236 233 225;         /* #ECE9E1 tactile stone tint */
+  --border-hairline: 223 219 210;  /* #DFDBD2 balanced divider */
+  --border-strong: 196 190 178;    /* #C4BEB2 interactive border */
+  --text-primary: 22 24 27;        /* #16181B deep ink charcoal */
+  --text-secondary: 82 88 97;      /* #525861 readable secondary */
+  --text-muted: 120 125 134;       /* #787D86 muted metadata */
+  --accent: 14 96 122;             /* #0E607A deep academic teal */
+  --accent-hover: 10 77 98;        /* #0A4D62 */
   --accent-fg: 255 255 255;        /* #FFFFFF */
-  --accent-soft: rgba(15, 98, 122, 0.08);
-  --accent-border: rgba(15, 98, 122, 0.24);
-  --sage: 29 122 86;               /* #1D7A56 */
-  --sage-soft: rgba(29, 122, 86, 0.09);
-  --ochre: 173 104 20;             /* #AD6814 */
-  --ochre-soft: rgba(173, 104, 20, 0.09);
-  --crimson: 180 56 56;            /* #B43838 */
-  --crimson-soft: rgba(180, 56, 56, 0.09);
+  --accent-soft: rgba(14, 96, 122, 0.085);
+  --accent-border: rgba(14, 96, 122, 0.26);
+  --sage: 26 118 83;               /* #1A7653 */
+  --sage-soft: rgba(26, 118, 83, 0.09);
+  --ochre: 168 98 18;              /* #A86212 */
+  --ochre-soft: rgba(168, 98, 18, 0.09);
+  --crimson: 178 52 52;            /* #B23434 */
+  --crimson-soft: rgba(178, 52, 52, 0.09);
+  --dot-color: rgba(22, 24, 27, 0.065);
+  --ambient-primary: rgba(14, 96, 122, 0.06);
+  --ambient-warm: rgba(168, 98, 18, 0.035);
 }
 
 html.dark {
   color-scheme: dark;
-  --bg-canvas: 17 19 21;           /* #111315 deep neutral graphite */
-  --bg-surface: 24 27 31;          /* #181B1F elevated graphite panel */
-  --bg-inset: 33 37 43;            /* #21252B subtle secondary layer */
-  --border-hairline: 44 49 57;     /* #2C3139 crisp divider */
-  --border-strong: 62 69 80;       /* #3E4550 hover border */
-  --text-primary: 236 238 241;     /* #ECEEF1 warm off-white */
-  --text-secondary: 162 169 181;   /* #A2A9B5 secondary ink */
-  --text-muted: 118 125 137;       /* #767D89 muted metadata */
-  --accent: 91 168 196;            /* #5BA8C4 calm slate-cyan */
-  --accent-hover: 115 186 212;     /* #73BAD4 */
-  --accent-fg: 14 17 20;           /* #0E1114 */
-  --accent-soft: rgba(91, 168, 196, 0.12);
-  --accent-border: rgba(91, 168, 196, 0.30);
-  --sage: 82 183 142;              /* #52B78E */
-  --sage-soft: rgba(82, 183, 142, 0.12);
-  --ochre: 221 160 75;             /* #DDA04B */
-  --ochre-soft: rgba(221, 160, 75, 0.12);
-  --crimson: 224 118 118;          /* #E07676 */
-  --crimson-soft: rgba(224, 118, 118, 0.12);
+  --bg-canvas: 12 14 17;           /* #0C0E11 deep obsidian study */
+  --bg-surface: 20 23 28;          /* #14171C elevated studio panel */
+  --bg-inset: 28 33 40;            /* #1C2128 secondary slate surface */
+  --border-hairline: 40 46 55;     /* #282E37 subtle divider */
+  --border-strong: 58 66 78;       /* #3A424E hover border */
+  --text-primary: 237 239 243;     /* #EDEFF3 luminous paper ink */
+  --text-secondary: 160 168 181;   /* #A0A8B5 secondary ink */
+  --text-muted: 114 122 135;       /* #727A87 muted metadata */
+  --accent: 94 174 202;            /* #5EAECA refined slate-cyan */
+  --accent-hover: 120 192 216;     /* #78C0D8 */
+  --accent-fg: 11 14 17;           /* #0B0E11 */
+  --accent-soft: rgba(94, 174, 202, 0.13);
+  --accent-border: rgba(94, 174, 202, 0.32);
+  --sage: 82 185 144;              /* #52B990 */
+  --sage-soft: rgba(82, 185, 144, 0.13);
+  --ochre: 224 164 80;             /* #E0A450 */
+  --ochre-soft: rgba(224, 164, 80, 0.13);
+  --crimson: 228 118 118;          /* #E47676 */
+  --crimson-soft: rgba(228, 118, 118, 0.13);
+  --dot-color: rgba(237, 239, 243, 0.055);
+  --ambient-primary: rgba(94, 174, 202, 0.075);
+  --ambient-warm: rgba(224, 164, 80, 0.03);
 }
 
 @layer base {
   body {
-    @apply bg-canvas text-ink-primary transition-colors duration-150 selection:bg-accent/20 selection:text-ink-primary;
+    @apply bg-canvas text-ink-primary transition-colors duration-200 selection:bg-accent/20 selection:text-ink-primary;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -73,10 +79,47 @@ html.dark {
   font-variant-numeric: tabular-nums;
 }
 
+.workspace-atmosphere {
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -6%, var(--ambient-primary), transparent 72%),
+    radial-gradient(ellipse 50% 30% at 88% 4%, var(--ambient-warm), transparent 65%);
+}
+
+.workspace-grid-veil {
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 85%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 85%);
+}
+
+.shadow-paper {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -10px rgba(15, 23, 42, 0.07);
+}
+
+html.dark .shadow-paper {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 28px -12px rgba(0, 0, 0, 0.55);
+}
+
+.shadow-command {
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 14px 34px -14px rgba(14, 96, 122, 0.14);
+}
+
+html.dark .shadow-command {
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 16px 38px -14px rgba(0, 0, 0, 0.65);
+}
+
 @keyframes pageEnter {
   from {
-    opacity: 0.96;
-    transform: translateY(2px);
+    opacity: 0.94;
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -85,5 +128,5 @@ html.dark {
 }
 
 .animate-page-enter {
-  animation: pageEnter 120ms ease-out;
+  animation: pageEnter 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }

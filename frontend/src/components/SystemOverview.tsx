@@ -138,11 +138,19 @@ export const SystemOverview: React.FC = () => {
     <div className="space-y-10">
       {/* Page Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-accent font-medium">
+            <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border whitespace-nowrap shrink-0">
+              Runtime Telemetry
+            </span>
+            <span className="font-serif italic text-[14px] text-ink-secondary">
+              FastAPI service &amp; vector indices
+            </span>
+          </div>
+          <h1 className="font-serif text-[30px] sm:text-[36px] font-semibold text-ink-primary tracking-[-0.025em] leading-[1.14]">
             System Architecture &amp; Index Telemetry
           </h1>
-          <p className="text-sm text-ink-secondary">
+          <p className="text-[14px] text-ink-secondary">
             Live FastAPI operational health, ChromaDB collection cache status, and index storage footprints.
           </p>
         </div>
@@ -234,7 +242,7 @@ export const SystemOverview: React.FC = () => {
             return (
               <div
                 key={colName}
-                className="bg-surface border border-hairline rounded-lg p-4 space-y-2"
+                className="bg-surface border border-hairline rounded-xl p-4 space-y-2 shadow-paper"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-ink-primary truncate">
@@ -273,7 +281,7 @@ export const SystemOverview: React.FC = () => {
           </span>
         </div>
 
-        <div className="bg-surface border border-hairline rounded-lg overflow-hidden">
+        <div className="bg-surface border border-hairline rounded-xl overflow-hidden shadow-paper">
           {indexStats.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs tabular-nums">
@@ -362,7 +370,7 @@ export const SystemOverview: React.FC = () => {
                 384d HNSW cosine
               </span>
             </div>
-            <div className="bg-surface border border-hairline rounded-lg p-4 h-64 w-full">
+            <div className="bg-surface border border-hairline rounded-xl p-4 h-64 w-full shadow-paper">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={chartData}

@@ -88,22 +88,34 @@ export const STRATEGY_METADATA: StrategyMeta[] = [
   },
 ];
 
-export const CORPUS_SAMPLE_QUERIES: { label: string; query: string }[] = [
+export const CORPUS_SAMPLE_QUERIES: {
+  label: string;
+  paperRef: string;
+  query: string;
+}[] = [
   {
     label: "Diffusion LM Serving",
-    query: "How does DiLaServe achieve high SLO attainment for diffusion language models?",
+    paperRef: "arXiv:2606.29094",
+    query:
+      "How does DiLaServe achieve high SLO attainment for diffusion language models?",
   },
   {
     label: "Token Influence Decay",
-    query: "How does token influence decay with distance in trained language models?",
+    paperRef: "arXiv:2606.29139",
+    query:
+      "How does token influence decay with distance in trained language models?",
   },
   {
     label: "Evolution Fine-Tuning",
-    query: "How does Evolution Fine-Tuning learn to discover across optimization tasks?",
+    paperRef: "arXiv:2606.29082",
+    query:
+      "How does Evolution Fine-Tuning learn to discover across optimization tasks?",
   },
   {
     label: "Narrative Coherence",
-    query: "What is the information-geometric justification for composite coherence in narrative extraction?",
+    paperRef: "arXiv:2606.29118",
+    query:
+      "What is the information-geometric justification for composite coherence in narrative extraction?",
   },
 ];
 

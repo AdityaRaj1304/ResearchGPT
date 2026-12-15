@@ -113,24 +113,28 @@ export const App: React.FC = () => {
       <div>
         {/* Brand (hidden inside mobile drawer where top header already displays it) */}
         <div className="hidden lg:block px-5 pt-6 pb-5">
-          <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-md bg-accent text-accent-fg flex items-center justify-center font-serif font-semibold text-sm">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 rounded-lg bg-accent text-accent-fg flex items-center justify-center font-serif font-semibold text-base shadow-sm">
               R
             </div>
             <div>
-              <div className="font-serif text-[17px] font-semibold tracking-tight text-ink-primary leading-none">
+              <div className="font-serif text-[18px] font-semibold tracking-tight text-ink-primary leading-none">
                 ResearchGPT
               </div>
-              <div className="text-[11px] text-ink-muted mt-1">
+              <div className="text-[11px] font-serif italic text-ink-secondary mt-1">
                 arXiv RAG Workbench
               </div>
             </div>
+          </div>
+          <div className="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-inset/70 border border-hairline text-[11px] font-mono text-ink-secondary">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            <span>20 papers · 2,735 vectors</span>
           </div>
         </div>
 
         {/* Navigation */}
         <nav
-          className="px-3 space-y-0.5"
+          className="px-3 space-y-1"
           aria-label="Primary workspace navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -141,14 +145,20 @@ export const App: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectTab(item.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition cursor-pointer ${
+                className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] transition-all duration-150 cursor-pointer ${
                   active
-                    ? "bg-inset text-ink-primary font-semibold"
-                    : "text-ink-secondary hover:text-ink-primary hover:bg-inset/60 font-medium"
+                    ? "bg-inset/90 text-ink-primary font-semibold shadow-sm"
+                    : "text-ink-secondary hover:text-ink-primary hover:bg-inset/50 font-medium"
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-accent"
+                  />
+                )}
                 <Icon
-                  className={`w-4 h-4 shrink-0 ${
+                  className={`w-4 h-4 shrink-0 transition-colors ${
                     active ? "text-accent" : "text-ink-muted"
                   }`}
                 />
@@ -283,7 +293,7 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-ink-primary flex flex-col lg:flex-row font-sans">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 border-r border-hairline bg-surface sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-hairline bg-surface/95 backdrop-blur-sm sticky top-0 h-screen z-20">
         {sidebarContent}
       </aside>
 
@@ -349,10 +359,14 @@ export const App: React.FC = () => {
       </header>
 
       {/* Main Content Workspace */}
-      <main className="flex-1 min-w-0">
+      <main className="relative flex-1 min-w-0 workspace-atmosphere overflow-x-clip">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-80 workspace-grid-veil"
+        />
         <div
           key={activeTab}
-          className="max-w-6xl mx-auto px-5 sm:px-10 py-8 sm:py-10 animate-page-enter"
+          className="relative max-w-6xl mx-auto px-5 sm:px-10 py-8 sm:py-11 animate-page-enter"
         >
           <Suspense
             fallback={

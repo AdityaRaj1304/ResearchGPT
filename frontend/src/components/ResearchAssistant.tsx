@@ -332,33 +332,41 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <header className="space-y-1.5">
-        <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-accent font-medium">
+          <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border whitespace-nowrap shrink-0">
+            RAG Workbench
+          </span>
+          <span className="font-serif italic text-[14px] text-ink-secondary">
+            Cited empirical retrieval &amp; brief synthesis
+          </span>
+        </div>
+        <h1 className="font-serif text-[30px] sm:text-[36px] font-semibold text-ink-primary tracking-[-0.025em] leading-[1.14]">
           Literature Search &amp; Synthesis
         </h1>
-        <p className="text-sm text-ink-secondary max-w-2xl">
-          Search 20 full-length arXiv CS papers across four chunking indices and inspect the exact retrieved passages behind every synthesized claim.
+        <p className="text-[14px] text-ink-secondary max-w-2xl leading-relaxed">
+          Query 20 full-length arXiv CS papers across four chunking indices and trace every synthesized claim directly back to its supporting source excerpt.
         </p>
       </header>
 
-      {/* Open Central Search Bar & Inline Pipeline Controls */}
+      {/* Open Command Search Deck & Inline Pipeline Controls */}
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex flex-col sm:flex-row gap-2.5 bg-surface border border-hairline-strong rounded-lg p-1.5 shadow-sm focus-within:border-accent transition">
+        <div className="flex flex-col sm:flex-row gap-2 bg-surface border border-hairline-strong rounded-xl p-2 shadow-command focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition-all duration-200">
           <div className="relative flex-1 flex items-center">
-            <Search className="w-4 h-4 text-ink-muted ml-3 shrink-0" />
+            <Search className="w-[18px] h-[18px] text-accent ml-3 shrink-0" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ask a research question over the indexed arXiv literature..."
+              placeholder="Ask a technical question over the indexed arXiv literature..."
               aria-label="Research query"
-              className="w-full bg-transparent px-3 py-2 text-[14.5px] text-ink-primary placeholder-ink-muted focus:outline-none"
+              className="w-full bg-transparent px-3.5 py-2.5 text-[15px] text-ink-primary placeholder-ink-muted focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading || query.trim().length < 3}
-            className="px-5 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-45 text-accent-fg text-sm font-medium rounded-md flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
+            className="px-6 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-45 text-accent-fg text-sm font-semibold rounded-lg flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer shrink-0 shadow-sm"
           >
             {loading ? (
               <>
@@ -516,21 +524,26 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {CORPUS_SAMPLE_QUERIES.map((sample) => (
               <button
                 key={sample.label}
                 type="button"
                 onClick={() => handleSampleClick(sample.query)}
-                className="text-left p-4 rounded-lg bg-surface hover:bg-inset/70 border border-hairline hover:border-hairline-strong transition cursor-pointer group"
+                className="text-left p-5 rounded-xl bg-surface hover:bg-surface border border-hairline hover:border-accent/45 shadow-paper hover:-translate-y-[1px] transition-all duration-200 cursor-pointer group"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-accent">
-                    {sample.label}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-accent">
+                      {sample.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      {sample.paperRef}
+                    </span>
+                  </div>
                   <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-accent group-hover:translate-x-0.5 transition" />
                 </div>
-                <p className="text-[13.5px] text-ink-primary mt-1.5 leading-snug">
+                <p className="font-serif text-[15.5px] text-ink-primary mt-2 leading-snug">
                   {sample.query}
                 </p>
               </button>
@@ -578,8 +591,9 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
       {/* Editorial Results Workspace */}
       {result && !loading && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-2">
-          {/* Left Column: Synthesized Research Brief (Document Sheet) */}
-          <section className="lg:col-span-7 bg-surface border border-hairline rounded-lg shadow-sm overflow-hidden">
+          {/* Left Column: Synthesized Research Brief (Manuscript Sheet) */}
+          <section className="lg:col-span-7 bg-surface border border-hairline rounded-xl shadow-paper overflow-hidden">
+            <div className="h-[2px] w-full bg-gradient-to-r from-accent via-accent/50 to-transparent" />
             {/* Brief Header & Actions */}
             <div className="px-6 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-ink-secondary">
@@ -660,13 +674,13 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             )}
 
             {/* Brief Content */}
-            <div className="px-6 py-6 sm:px-8 sm:py-7 space-y-5">
-              <h2 className="font-serif text-[21px] font-semibold text-ink-primary leading-snug tracking-[-0.01em] pb-4 border-b border-hairline">
+            <div className="px-6 py-6 sm:px-9 sm:py-8 space-y-5">
+              <h2 className="font-serif text-[23px] font-semibold text-ink-primary leading-[1.3] tracking-[-0.015em] pb-4 border-b border-hairline">
                 {result.query}
               </h2>
 
               {result.answer ? (
-                <div className="font-serif text-[16px] leading-[1.78] text-ink-primary">
+                <div className="font-serif text-[17px] leading-[1.82] text-ink-primary">
                   {renderCitedAnswer(result.answer)}
                 </div>
               ) : (

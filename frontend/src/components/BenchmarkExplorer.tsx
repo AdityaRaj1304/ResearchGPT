@@ -162,11 +162,19 @@ export const BenchmarkExplorer: React.FC = () => {
     <div className="space-y-10">
       {/* Page Header & Cutoff Control */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-accent font-medium">
+            <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border whitespace-nowrap shrink-0">
+              Evaluation Matrix
+            </span>
+            <span className="font-serif italic text-[14px] text-ink-secondary">
+              Retrieval quality, latency &amp; hypothesis tests
+            </span>
+          </div>
+          <h1 className="font-serif text-[30px] sm:text-[36px] font-semibold text-ink-primary tracking-[-0.025em] leading-[1.14]">
             Empirical 24-Configuration Benchmark
           </h1>
-          <p className="text-sm text-ink-secondary">
+          <p className="text-[14px] text-ink-secondary">
             {totalRows} evaluated runs across 4 chunking collections, 3 retrieval architectures, and 2 rank cutoffs.
           </p>
         </div>
@@ -316,7 +324,7 @@ export const BenchmarkExplorer: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-surface border border-hairline rounded-lg p-4 sm:p-5 h-80 w-full">
+        <div className="bg-surface border border-hairline rounded-xl p-4 sm:p-5 h-80 w-full shadow-paper">
           <ResponsiveContainer width="100%" height="100%">
             {chartMode === "quality" ? (
               <BarChart
@@ -452,7 +460,7 @@ export const BenchmarkExplorer: React.FC = () => {
           </span>
         </div>
 
-        <div className="bg-surface border border-hairline rounded-lg overflow-hidden">
+        <div className="bg-surface border border-hairline rounded-xl overflow-hidden shadow-paper">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-inset/60 border-b border-hairline text-ink-secondary">
@@ -564,7 +572,7 @@ export const BenchmarkExplorer: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-surface border border-hairline rounded-lg overflow-hidden">
+        <div className="bg-surface border border-hairline rounded-xl overflow-hidden shadow-paper">
           {filteredStats.length === 0 ? (
             <div className="p-8 text-center text-xs text-ink-muted">
               No statistical comparisons match the current filters.
