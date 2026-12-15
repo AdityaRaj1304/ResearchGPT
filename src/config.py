@@ -22,5 +22,5 @@ STRATEGIES = ["dense", "hybrid", "hybrid_rerank"]
 
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-LLM_MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+LLM_MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile").strip()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()

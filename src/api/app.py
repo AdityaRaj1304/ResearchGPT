@@ -209,12 +209,19 @@ async def query_endpoint(req: QueryRequest):
             "If the context does not contain the answer, state that explicitly.\n\n"
             f"Context:\n{context_text[:8000]}\n\nQuestion: {req.query}"
         )
-        completion = groq_client.chat.completions.create(
-            model=LLM_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-        )
-        answer = completion.choices[0].message.content
+        try:
+            completion = groq_client.chat.completions.create(
+                model=LLM_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.0,
+            )
+            answer = completion.choices[0].message.content
+        except Exception as exc:
+            logger.error(f"Groq synthesis failed: {exc}")
+            raise HTTPException(
+                status_code=502,
+                detail=f"Groq synthesis error: {exc}",
+            )
         gen_ms = (time.perf_counter_ns() - t0) / 1e6
 
     retr_total = float(raw_timings.get("total_retrieval_ms", raw_timings.get("total_ms", 0.0)))
