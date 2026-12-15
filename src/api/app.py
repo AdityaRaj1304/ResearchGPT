@@ -157,6 +157,60 @@ async def get_collections():
     }
 
 
+def _select_fallback_groq_model(excluded_model: str) -> str | None:
+    """Queries Groq's live model catalog for an active chat completion model if configured model is unavailable."""
+    if not groq_client:
+        return None
+    preferred = [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.6-27b",
+        "llama-3.1-8b-instant",
+    ]
+    try:
+        available_ids = [
+            m.id
+            for m in groq_client.models.list().data
+            if getattr(m, "id", None)
+            and m.id != excluded_model
+            and not any(skip in m.id.lower() for skip in ("whisper", "guard", "tts", "orpheus", "safeguard"))
+        ]
+        for candidate in preferred:
+            if candidate in available_ids:
+                return candidate
+        return available_ids[0] if available_ids else None
+    except Exception as exc:
+        logger.warning(f"Could not list Groq models for fallback: {exc}")
+        return None
+
+
+def _synthesize_with_groq(prompt: str) -> str | None:
+    if not groq_client:
+        return None
+    try:
+        completion = groq_client.chat.completions.create(
+            model=LLM_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+        )
+        return completion.choices[0].message.content
+    except Exception as exc:
+        err_text = str(exc)
+        if "model_not_found" in err_text or "decommissioned" in err_text or "404" in err_text:
+            fallback_model = _select_fallback_groq_model(LLM_MODEL)
+            if fallback_model:
+                logger.warning(
+                    f"Configured Groq model '{LLM_MODEL}' unavailable; falling back to '{fallback_model}'."
+                )
+                completion = groq_client.chat.completions.create(
+                    model=fallback_model,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0.0,
+                )
+                return completion.choices[0].message.content
+        raise
+
+
 @app.post("/query", response_model=QueryResponse)
 async def query_endpoint(req: QueryRequest):
     retriever = _get_or_load_retriever(req.collection)
@@ -210,12 +264,7 @@ async def query_endpoint(req: QueryRequest):
             f"Context:\n{context_text[:8000]}\n\nQuestion: {req.query}"
         )
         try:
-            completion = groq_client.chat.completions.create(
-                model=LLM_MODEL,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.0,
-            )
-            answer = completion.choices[0].message.content
+            answer = _synthesize_with_groq(prompt)
         except Exception as exc:
             logger.error(f"Groq synthesis failed: {exc}")
             raise HTTPException(
