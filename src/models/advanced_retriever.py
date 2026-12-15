@@ -10,6 +10,23 @@ import chromadb
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer, CrossEncoder
 
+# Process-wide model cache so multiple collections share a single model instance in RAM
+_EMBEDDING_MODEL_CACHE: dict[str, SentenceTransformer] = {}
+_RERANKER_CACHE: dict[str, CrossEncoder] = {}
+
+
+def _get_shared_embedding_model(model_name: str = "BAAI/bge-small-en-v1.5") -> SentenceTransformer:
+    if model_name not in _EMBEDDING_MODEL_CACHE:
+        _EMBEDDING_MODEL_CACHE[model_name] = SentenceTransformer(model_name)
+    return _EMBEDDING_MODEL_CACHE[model_name]
+
+
+def _get_shared_reranker(model_name: str) -> CrossEncoder:
+    if model_name not in _RERANKER_CACHE:
+        print(f"Lazy loading Cross-Encoder ({model_name})...")
+        _RERANKER_CACHE[model_name] = CrossEncoder(model_name)
+    return _RERANKER_CACHE[model_name]
+
 class ParameterizedRetriever:
     def __init__(
         self,
@@ -39,9 +56,8 @@ class ParameterizedRetriever:
             else:
                 raise
         
-        # We manually load BAAI/bge-small-en-v1.5 to embed the queries 
-        # (matching what was used during the build process).
-        self.embedding_model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+        # Share a single BAAI/bge-small-en-v1.5 instance across collections to minimize RAM
+        self.embedding_model = _get_shared_embedding_model("BAAI/bge-small-en-v1.5")
         
         # In-memory BM25 index
         print(f"[{collection_name}] Extracting documents and building BM25 index...")
@@ -60,10 +76,9 @@ class ParameterizedRetriever:
 
     @property
     def reranker(self):
-        # Lazily load to preserve system memory if reranking isn't invoked
+        # Lazily load and share across instances to preserve system memory
         if self._reranker is None:
-            print(f"Lazy loading Cross-Encoder ({self.reranker_model_name})...")
-            self._reranker = CrossEncoder(self.reranker_model_name)
+            self._reranker = _get_shared_reranker(self.reranker_model_name)
         return self._reranker
 
     def search_dense(self, query: str, top_k: int):

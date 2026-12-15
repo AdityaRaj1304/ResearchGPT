@@ -4,13 +4,17 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile.render
     dockerContext: .
-    plan: standard
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: GROQ_API_KEY
         sync: false
       - key: LLM_MODEL
         value: llama-3.3-70b-versatile
+      - key: LAZY_LOAD_COLLECTIONS
+        value: "1"
+      - key: MAX_CACHED_COLLECTIONS
+        value: "2"
       - key: PYTHONUNBUFFERED
         value: "1"
 

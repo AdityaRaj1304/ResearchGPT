@@ -4,7 +4,9 @@ except Exception:
     pass
 
 import logging
+import os
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from typing import Dict, Any, Tuple, List
 
@@ -32,22 +34,51 @@ from src.api.schemas import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("researchgpt.api")
 
-RETRIEVER_REGISTRY: Dict[str, ParameterizedRetriever] = {}
+RETRIEVER_REGISTRY: "OrderedDict[str, ParameterizedRetriever]" = OrderedDict()
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+LAZY_LOAD_COLLECTIONS = os.getenv("LAZY_LOAD_COLLECTIONS", "0").lower() in ("1", "true", "yes")
+MAX_CACHED_COLLECTIONS = int(os.getenv("MAX_CACHED_COLLECTIONS", "0"))
+
+
+def _get_or_load_retriever(collection_name: str) -> ParameterizedRetriever | None:
+    if collection_name in RETRIEVER_REGISTRY:
+        RETRIEVER_REGISTRY.move_to_end(collection_name)
+        return RETRIEVER_REGISTRY[collection_name]
+
+    if collection_name not in ALL_COLLECTION_NAMES:
+        return None
+
+    try:
+        retriever = ParameterizedRetriever(
+            collection_name=collection_name,
+            persist_directory=str(CHROMA_DB_DIR),
+        )
+        RETRIEVER_REGISTRY[collection_name] = retriever
+        if MAX_CACHED_COLLECTIONS > 0:
+            while len(RETRIEVER_REGISTRY) > MAX_CACHED_COLLECTIONS:
+                evicted, _ = RETRIEVER_REGISTRY.popitem(last=False)
+                logger.info(f"Evicted collection '{evicted}' from cache to stay within memory limit")
+        return retriever
+    except Exception as exc:
+        logger.error(f"Failed to load collection '{collection_name}': {exc}")
+        return None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting ResearchGPT API: initializing ParameterizedRetriever cache...")
-    for col_name in ALL_COLLECTION_NAMES:
-        try:
-            RETRIEVER_REGISTRY[col_name] = ParameterizedRetriever(
-                collection_name=col_name,
-                persist_directory=str(CHROMA_DB_DIR),
-            )
-            logger.info(f"Initialized retriever for collection: {col_name}")
-        except Exception as exc:
-            logger.warning(f"Could not load collection '{col_name}': {exc}")
+    if LAZY_LOAD_COLLECTIONS:
+        logger.info("Starting ResearchGPT API in lazy-load mode (collections load on first query).")
+    else:
+        logger.info("Starting ResearchGPT API: initializing ParameterizedRetriever cache...")
+        for col_name in ALL_COLLECTION_NAMES:
+            try:
+                RETRIEVER_REGISTRY[col_name] = ParameterizedRetriever(
+                    collection_name=col_name,
+                    persist_directory=str(CHROMA_DB_DIR),
+                )
+                logger.info(f"Initialized retriever for collection: {col_name}")
+            except Exception as exc:
+                logger.warning(f"Could not load collection '{col_name}': {exc}")
     yield
     RETRIEVER_REGISTRY.clear()
 
@@ -128,17 +159,7 @@ async def get_collections():
 
 @app.post("/query", response_model=QueryResponse)
 async def query_endpoint(req: QueryRequest):
-    retriever = RETRIEVER_REGISTRY.get(req.collection)
-    if not retriever:
-        if req.collection in ALL_COLLECTION_NAMES:
-            try:
-                retriever = ParameterizedRetriever(
-                    collection_name=req.collection,
-                    persist_directory=str(CHROMA_DB_DIR),
-                )
-                RETRIEVER_REGISTRY[req.collection] = retriever
-            except Exception as e:
-                logger.error(f"Lazy load failed for {req.collection}: {e}")
+    retriever = _get_or_load_retriever(req.collection)
 
     if not retriever:
         raise HTTPException(
@@ -226,16 +247,9 @@ async def query_endpoint(req: QueryRequest):
 async def compare_ablation_configs(req: CompareRequest):
     comparisons = []
     for col in req.collections:
-        retriever = RETRIEVER_REGISTRY.get(col)
+        retriever = _get_or_load_retriever(col)
         if not retriever:
-            try:
-                retriever = ParameterizedRetriever(
-                    collection_name=col,
-                    persist_directory=str(CHROMA_DB_DIR),
-                )
-                RETRIEVER_REGISTRY[col] = retriever
-            except Exception:
-                continue
+            continue
         for strat in req.strategies:
             items, timings = _run_strategy(retriever, req.query, strat, req.top_k)
             comparisons.append(

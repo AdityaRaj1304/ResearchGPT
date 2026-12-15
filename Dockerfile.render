@@ -14,8 +14,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
+# Install CPU-only PyTorch first to avoid ~2.5GB CUDA packages on Render free tier
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir -r requirements.txt
 
 RUN useradd -m -u 1000 -s /bin/bash appuser && \
     mkdir -p /app/data/vector_store /app/data/processed /app/data/evaluation
