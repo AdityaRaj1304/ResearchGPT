@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { AlertCircle, RefreshCw, Loader2 } from "lucide-react";
 import { researchApi } from "../api/client";
+import { useTheme } from "../lib/theme";
 import { getCollectionMeta } from "../lib/researchMeta";
 import type {
   HealthResponse,
@@ -41,6 +42,8 @@ export const SystemOverview: React.FC = () => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { chartPalette } = useTheme();
+
   const fetchSystemData = async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
     else setLoading(true);
@@ -58,7 +61,7 @@ export const SystemOverview: React.FC = () => {
       setError(
         typeof detail === "string"
           ? detail
-          : "Failed to query /health and /collections from FastAPI backend."
+          : "Failed to query /health and /collections from the FastAPI backend."
       );
     } finally {
       setLoading(false);
@@ -72,7 +75,7 @@ export const SystemOverview: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="py-16 flex items-center justify-center gap-2.5 text-sm text-ink-secondary">
+      <div className="py-16 flex items-center gap-2.5 text-sm text-ink-secondary">
         <Loader2 className="w-4 h-4 animate-spin text-accent" />
         <span>Querying FastAPI health &amp; ChromaDB index telemetry...</span>
       </div>
@@ -81,10 +84,10 @@ export const SystemOverview: React.FC = () => {
 
   if (error) {
     return (
-      <div className="bg-crimson-soft border border-crimson/35 rounded-lg p-5 space-y-3">
+      <div className="bg-crimson-soft border border-crimson/25 rounded-lg p-5 space-y-3">
         <div className="flex items-center gap-2 text-crimson text-xs font-semibold">
           <AlertCircle className="w-4 h-4" />
-          System Telemetry Unavailable
+          System telemetry unavailable
         </div>
         <p className="text-xs text-ink-secondary leading-relaxed">{error}</p>
         <button
@@ -132,15 +135,15 @@ export const SystemOverview: React.FC = () => {
   }));
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-2xl font-semibold text-ink-primary tracking-tight">
+    <div className="space-y-10">
+      {/* Page Header */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
             System Architecture &amp; Index Telemetry
           </h1>
-          <p className="text-xs text-ink-secondary mt-1">
-            Live backend diagnostics, ChromaDB collection cache state, and indexing telemetry.
+          <p className="text-sm text-ink-secondary">
+            Live FastAPI operational health, ChromaDB collection cache status, and index storage footprints.
           </p>
         </div>
 
@@ -148,96 +151,91 @@ export const SystemOverview: React.FC = () => {
           type="button"
           onClick={() => fetchSystemData(true)}
           disabled={refreshing}
-          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-inset border border-hairline text-xs text-ink-secondary hover:text-ink-primary font-mono transition cursor-pointer disabled:opacity-50"
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-inset border border-hairline text-xs font-medium text-ink-secondary hover:text-ink-primary transition cursor-pointer disabled:opacity-50"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
           />
-          {refreshing ? "Refreshing" : "Refresh"}
+          {refreshing ? "Refreshing" : "Refresh status"}
         </button>
-      </div>
+      </header>
 
-      {/* Operational KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-hairline rounded-lg bg-surface divide-y sm:divide-y-0 sm:divide-x divide-hairline">
-        <div className="p-4 space-y-1">
-          <div className="font-mono text-[10px] uppercase text-ink-muted">
-            FastAPI Service
-          </div>
+      {/* Open Operational Metrics Strip */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+        <div className="py-4 sm:pr-5 space-y-1">
+          <div className="text-xs text-ink-secondary">FastAPI service</div>
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-sage" />
-            <span className="font-mono text-lg font-semibold text-ink-primary capitalize">
+            <span className="font-mono text-xl font-semibold text-ink-primary capitalize">
               {health?.status || "Unknown"}
             </span>
           </div>
-          <div className="text-[11px] text-ink-muted font-mono">
+          <div className="text-xs font-mono text-ink-muted">
             GET /health · /collections
           </div>
         </div>
 
-        <div className="p-4 space-y-1">
-          <div className="font-mono text-[10px] uppercase text-ink-muted">
-            Retriever Cache
-          </div>
-          <div className="font-mono text-lg font-semibold text-accent tabular-nums">
+        <div className="py-4 sm:px-5 space-y-1">
+          <div className="text-xs text-ink-secondary">Retriever cache</div>
+          <div className="font-mono text-xl font-semibold text-accent tabular-nums">
             {loadedCols.length} / {availableCols.length}
           </div>
-          <div className="text-[11px] text-ink-muted">
+          <div className="text-xs text-ink-muted">
             {loadedCols.length === 0
               ? "Lazy-load mode (loads on query)"
               : "Collections warm in RAM"}
           </div>
         </div>
 
-        <div className="p-4 space-y-1">
-          <div className="font-mono text-[10px] uppercase text-ink-muted">
-            Indexed Vectors
-          </div>
-          <div className="font-mono text-lg font-semibold text-ink-primary tabular-nums">
+        <div className="py-4 sm:px-5 space-y-1">
+          <div className="text-xs text-ink-secondary">Indexed vectors</div>
+          <div className="font-mono text-xl font-semibold text-ink-primary tabular-nums">
             {formatNumber(totalVectors)}
           </div>
-          <div className="text-[11px] text-ink-muted font-mono">
+          <div className="text-xs text-ink-muted">
             {totalStorageMb !== undefined
-              ? `${totalStorageMb.toFixed(2)} MB total`
+              ? `${totalStorageMb.toFixed(2)} MB across ${indexStats.length} indices`
               : `${indexStats.length} indices`}
           </div>
         </div>
 
-        <div className="p-4 space-y-1">
-          <div className="font-mono text-[10px] uppercase text-ink-muted">
-            LLM Synthesis (Groq)
-          </div>
+        <div className="py-4 sm:pl-5 space-y-1">
+          <div className="text-xs text-ink-secondary">Groq synthesis</div>
           <div
-            className={`font-mono text-lg font-semibold ${
+            className={`font-mono text-xl font-semibold ${
               health?.groq_configured ? "text-sage" : "text-ochre"
             }`}
           >
             {health?.groq_configured ? "Configured" : "Unconfigured"}
           </div>
-          <div className="text-[11px] text-ink-muted">
+          <div className="text-xs text-ink-muted">
             {health?.groq_configured
               ? "Cited answer synthesis active"
               : "Retrieval-only mode"}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Collection Registry */}
-      <section className="bg-surface border border-hairline rounded-lg overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink-primary">
-            Registered ChromaDB Collections
+      {/* Registered ChromaDB Collections */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-base font-semibold text-ink-primary">
+            Registered ChromaDB collections
           </h2>
-          <span className="font-mono text-[11px] text-ink-muted">
+          <span className="text-xs font-mono text-ink-muted">
             {availableCols.length} collections
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {availableCols.map((colName) => {
             const isLoaded = loadedCols.includes(colName);
             const meta = getCollectionMeta(colName);
             return (
-              <div key={colName} className="p-4 space-y-2">
+              <div
+                key={colName}
+                className="bg-surface border border-hairline rounded-lg p-4 space-y-2"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-ink-primary truncate">
                     {colName}
@@ -246,16 +244,16 @@ export const SystemOverview: React.FC = () => {
                     className={`font-mono text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
                       isLoaded
                         ? "bg-sage-soft text-sage"
-                        : "bg-canvas text-ink-muted border border-hairline"
+                        : "bg-inset text-ink-muted"
                     }`}
                   >
-                    {isLoaded ? "Loaded" : "On Disk"}
+                    {isLoaded ? "Loaded" : "On disk"}
                   </span>
                 </div>
-                <div className="text-[11px] text-ink-secondary leading-relaxed">
+                <p className="text-xs text-ink-secondary leading-relaxed">
                   {meta.description}
-                </div>
-                <div className="font-mono text-[10px] text-ink-muted">
+                </p>
+                <div className="font-mono text-[11px] text-ink-muted">
                   {meta.chunkRule}
                 </div>
               </div>
@@ -265,129 +263,142 @@ export const SystemOverview: React.FC = () => {
       </section>
 
       {/* Storage & Ingestion Telemetry Table */}
-      <section className="bg-surface border border-hairline rounded-lg overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-primary">
-            Storage Footprint &amp; Indexing Telemetry
+      <section className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+          <h2 className="text-base font-semibold text-ink-primary">
+            Storage footprint &amp; indexing telemetry
           </h2>
-          <span className="font-mono text-[11px] text-ink-muted">
+          <span className="font-mono text-xs text-ink-muted">
             data/processed/index_statistics.csv
           </span>
         </div>
 
-        {indexStats.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
-              <thead className="bg-canvas/70 border-b border-hairline text-ink-secondary text-[11px]">
-                <tr>
-                  <th className="py-2.5 px-4">Collection</th>
-                  <th className="py-2.5 px-4 text-right">Vectors</th>
-                  <th className="py-2.5 px-4 text-right">Storage</th>
-                  <th className="py-2.5 px-4 text-right">MB / 1k Vec</th>
-                  <th className="py-2.5 px-4 text-right">Build Time</th>
-                  <th className="py-2.5 px-4 text-right">Avg Embed</th>
-                  <th className="py-2.5 px-4 text-right">Avg Insert</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {indexStats.map((row: IndexStatRow, idx: number) => (
-                  <tr key={idx} className="hover:bg-inset/50 transition">
-                    <td className="py-2.5 px-4 text-ink-primary font-medium">
-                      {row.collection}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-accent">
-                      {formatNumber(row.vectors)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-ink-primary">
-                      {formatMetric(row.total_storage_mb, 2, "MB")}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-ink-secondary">
-                      {formatMetric(row.storage_efficiency, 2)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-ink-primary">
-                      {formatMetric(row.total_build_time_s, 2, "s")}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-ink-secondary">
-                      {formatMetric(row.avg_embedding_ms, 2, "ms")}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-ink-secondary">
-                      {formatMetric(row.avg_insertion_ms, 2, "ms")}
-                    </td>
+        <div className="bg-surface border border-hairline rounded-lg overflow-hidden">
+          {indexStats.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs tabular-nums">
+                <thead className="bg-inset/60 border-b border-hairline text-ink-secondary">
+                  <tr>
+                    <th className="py-3 px-4 font-medium">Collection</th>
+                    <th className="py-3 px-4 text-right font-medium">Vectors</th>
+                    <th className="py-3 px-4 text-right font-medium">Storage</th>
+                    <th className="py-3 px-4 text-right font-medium">
+                      MB / 1k vectors
+                    </th>
+                    <th className="py-3 px-4 text-right font-medium">
+                      Build time
+                    </th>
+                    <th className="py-3 px-4 text-right font-medium">
+                      Avg embed
+                    </th>
+                    <th className="py-3 px-4 text-right font-medium">
+                      Avg insert
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-canvas/60 border-t border-hairline text-ink-primary font-semibold">
-                <tr>
-                  <td className="py-2.5 px-4">Total</td>
-                  <td className="py-2.5 px-4 text-right text-accent">
-                    {formatNumber(totalVectors)}
-                  </td>
-                  <td className="py-2.5 px-4 text-right">
-                    {formatMetric(totalStorageMb, 2, "MB")}
-                  </td>
-                  <td className="py-2.5 px-4 text-right text-ink-muted">—</td>
-                  <td className="py-2.5 px-4 text-right">
-                    {formatMetric(totalBuildTimeS, 2, "s")}
-                  </td>
-                  <td className="py-2.5 px-4 text-right text-ink-muted">—</td>
-                  <td className="py-2.5 px-4 text-right text-ink-muted">—</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        ) : (
-          <div className="p-8 text-center text-xs text-ink-muted">
-            No index statistics returned by GET /collections.
-          </div>
-        )}
+                </thead>
+                <tbody className="divide-y divide-hairline font-mono">
+                  {indexStats.map((row: IndexStatRow, idx: number) => (
+                    <tr key={idx} className="hover:bg-inset/40 transition">
+                      <td className="py-2.5 px-4 text-ink-primary font-medium">
+                        {row.collection}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-accent">
+                        {formatNumber(row.vectors)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-ink-primary">
+                        {formatMetric(row.total_storage_mb, 2, "MB")}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-ink-secondary">
+                        {formatMetric(row.storage_efficiency, 2)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-ink-primary">
+                        {formatMetric(row.total_build_time_s, 2, "s")}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-ink-secondary">
+                        {formatMetric(row.avg_embedding_ms, 2, "ms")}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-ink-secondary">
+                        {formatMetric(row.avg_insertion_ms, 2, "ms")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-inset/40 border-t border-hairline font-mono text-ink-primary font-semibold">
+                  <tr>
+                    <td className="py-2.5 px-4 font-sans">Total</td>
+                    <td className="py-2.5 px-4 text-right text-accent">
+                      {formatNumber(totalVectors)}
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      {formatMetric(totalStorageMb, 2, "MB")}
+                    </td>
+                    <td className="py-2.5 px-4 text-right text-ink-muted">—</td>
+                    <td className="py-2.5 px-4 text-right">
+                      {formatMetric(totalBuildTimeS, 2, "s")}
+                    </td>
+                    <td className="py-2.5 px-4 text-right text-ink-muted">—</td>
+                    <td className="py-2.5 px-4 text-right text-ink-muted">—</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ) : (
+            <div className="p-8 text-center text-xs text-ink-muted">
+              No index statistics returned by GET /collections.
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* Storage Chart & Stack Specs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Storage Chart & Open Technical Spec List */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {chartData.length > 0 && (
-          <section className="lg:col-span-7 bg-surface border border-hairline rounded-lg p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink-primary">
-                Vector Count vs. Storage Footprint
+          <section className="lg:col-span-7 space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-semibold text-ink-primary">
+                Vector count vs. storage footprint
               </h2>
-              <span className="font-mono text-[11px] text-ink-muted">
-                384d HNSW Cosine
+              <span className="text-xs font-mono text-ink-muted">
+                384d HNSW cosine
               </span>
             </div>
-            <div className="h-60 w-full">
+            <div className="bg-surface border border-hairline rounded-lg p-4 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={chartData}
                   margin={{ top: 8, right: 12, left: -12, bottom: 8 }}
                 >
                   <CartesianGrid
-                    stroke="#262C38"
+                    stroke={chartPalette.grid}
                     strokeDasharray="3 3"
                     vertical={false}
                   />
                   <XAxis
                     dataKey="name"
-                    stroke="#6E7787"
+                    stroke={chartPalette.axis}
                     fontSize={11}
-                    tick={{ fill: "#9AA4B2" }}
+                    tick={{ fill: chartPalette.tick }}
                   />
                   <YAxis
                     yAxisId="left"
                     orientation="left"
-                    stroke="#4B96BD"
+                    stroke={chartPalette.ndcg}
                     fontSize={11}
+                    tick={{ fill: chartPalette.tick }}
                   />
                   <YAxis
                     yAxisId="right"
                     orientation="right"
-                    stroke="#4CA984"
+                    stroke={chartPalette.mrr}
                     fontSize={11}
                     tickFormatter={(v) => `${v}MB`}
+                    tick={{ fill: chartPalette.tick }}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#151921",
-                      borderColor: "#343C4D",
+                      backgroundColor: chartPalette.tooltipBg,
+                      borderColor: chartPalette.tooltipBorder,
+                      color: chartPalette.tooltipText,
                       borderRadius: "6px",
                       fontSize: "12px",
                     }}
@@ -401,15 +412,17 @@ export const SystemOverview: React.FC = () => {
                     yAxisId="left"
                     dataKey="vectors"
                     name="Vectors"
-                    fill="#4B96BD"
+                    fill={chartPalette.ndcg}
                     radius={[2, 2, 0, 0]}
+                    isAnimationActive={false}
                   />
                   <Bar
                     yAxisId="right"
                     dataKey="storage_mb"
                     name="Storage (MB)"
-                    fill="#4CA984"
+                    fill={chartPalette.mrr}
                     radius={[2, 2, 0, 0]}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -417,39 +430,37 @@ export const SystemOverview: React.FC = () => {
           </section>
         )}
 
-        <section className="lg:col-span-5 bg-surface border border-hairline rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-hairline">
-            <h2 className="text-sm font-semibold text-ink-primary">
-              Pipeline Specifications
-            </h2>
-          </div>
-          <dl className="divide-y divide-hairline text-xs">
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <dt className="text-ink-secondary">Dense Encoder</dt>
+        <section className="lg:col-span-5 space-y-3">
+          <h2 className="text-base font-semibold text-ink-primary">
+            Pipeline specifications
+          </h2>
+          <dl className="divide-y divide-hairline border-y border-hairline text-xs">
+            <div className="py-3 flex items-center justify-between gap-4">
+              <dt className="text-ink-secondary">Dense encoder</dt>
               <dd className="font-mono text-ink-primary text-right">
                 BAAI/bge-small-en-v1.5 (384d)
               </dd>
             </div>
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <dt className="text-ink-secondary">Sparse Retriever</dt>
+            <div className="py-3 flex items-center justify-between gap-4">
+              <dt className="text-ink-secondary">Sparse retriever</dt>
               <dd className="font-mono text-ink-primary text-right">
                 BM25Okapi (in-memory)
               </dd>
             </div>
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <dt className="text-ink-secondary">Rank Fusion</dt>
+            <div className="py-3 flex items-center justify-between gap-4">
+              <dt className="text-ink-secondary">Rank fusion</dt>
               <dd className="font-mono text-ink-primary text-right">
                 Reciprocal Rank Fusion (k=60)
               </dd>
             </div>
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <dt className="text-ink-secondary">Cross-Encoder Reranker</dt>
+            <div className="py-3 flex items-center justify-between gap-4">
+              <dt className="text-ink-secondary">Cross-encoder reranker</dt>
               <dd className="font-mono text-ink-primary text-right">
                 ms-marco-MiniLM-L-6-v2
               </dd>
             </div>
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <dt className="text-ink-secondary">Vector Store</dt>
+            <div className="py-3 flex items-center justify-between gap-4">
+              <dt className="text-ink-secondary">Vector engine</dt>
               <dd className="font-mono text-ink-primary text-right">
                 ChromaDB (HNSW Cosine)
               </dd>

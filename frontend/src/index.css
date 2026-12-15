@@ -2,22 +2,88 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --bg-canvas: 250 249 246;        /* #FAF9F6 warm archival off-white */
+  --bg-surface: 255 255 255;       /* #FFFFFF crisp paper surface */
+  --bg-inset: 242 240 235;         /* #F2F0EB warm stone tint */
+  --border-hairline: 228 225 218;  /* #E4E1DA subtle hairline */
+  --border-strong: 205 200 190;    /* #CDC8BE interactive border */
+  --text-primary: 24 25 27;        /* #18191B deep charcoal ink */
+  --text-secondary: 85 90 99;      /* #555A63 readable secondary */
+  --text-muted: 120 125 135;       /* #787D87 muted metadata */
+  --accent: 15 98 122;             /* #0F627A academic teal-cobalt */
+  --accent-hover: 11 79 99;        /* #0B4F63 */
+  --accent-fg: 255 255 255;        /* #FFFFFF */
+  --accent-soft: rgba(15, 98, 122, 0.08);
+  --accent-border: rgba(15, 98, 122, 0.24);
+  --sage: 29 122 86;               /* #1D7A56 */
+  --sage-soft: rgba(29, 122, 86, 0.09);
+  --ochre: 173 104 20;             /* #AD6814 */
+  --ochre-soft: rgba(173, 104, 20, 0.09);
+  --crimson: 180 56 56;            /* #B43838 */
+  --crimson-soft: rgba(180, 56, 56, 0.09);
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: 17 19 21;           /* #111315 deep neutral graphite */
+  --bg-surface: 24 27 31;          /* #181B1F elevated graphite panel */
+  --bg-inset: 33 37 43;            /* #21252B subtle secondary layer */
+  --border-hairline: 44 49 57;     /* #2C3139 crisp divider */
+  --border-strong: 62 69 80;       /* #3E4550 hover border */
+  --text-primary: 236 238 241;     /* #ECEEF1 warm off-white */
+  --text-secondary: 162 169 181;   /* #A2A9B5 secondary ink */
+  --text-muted: 118 125 137;       /* #767D89 muted metadata */
+  --accent: 91 168 196;            /* #5BA8C4 calm slate-cyan */
+  --accent-hover: 115 186 212;     /* #73BAD4 */
+  --accent-fg: 14 17 20;           /* #0E1114 */
+  --accent-soft: rgba(91, 168, 196, 0.12);
+  --accent-border: rgba(91, 168, 196, 0.30);
+  --sage: 82 183 142;              /* #52B78E */
+  --sage-soft: rgba(82, 183, 142, 0.12);
+  --ochre: 221 160 75;             /* #DDA04B */
+  --ochre-soft: rgba(221, 160, 75, 0.12);
+  --crimson: 224 118 118;          /* #E07676 */
+  --crimson-soft: rgba(224, 118, 118, 0.12);
+}
+
 @layer base {
-  html {
-    color-scheme: dark;
+  body {
+    @apply bg-canvas text-ink-primary transition-colors duration-150 selection:bg-accent/20 selection:text-ink-primary;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  body {
-    @apply bg-canvas text-ink-primary antialiased selection:bg-accent/30 selection:text-ink-primary;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #262C38 transparent;
+    scrollbar-color: rgb(var(--border-strong)) transparent;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0.96;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 120ms ease-out;
 }

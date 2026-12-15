@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Search,
-  BookOpen,
   ExternalLink,
   Loader2,
   AlertCircle,
@@ -12,7 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
-  Filter,
+  SlidersHorizontal,
 } from "lucide-react";
 import { researchApi } from "../api/client";
 import {
@@ -48,11 +47,11 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
   preset,
 }) => {
   const [query, setQuery] = useState(
-    "How does semantic chunking compare to fixed-size token windows for long-context retrieval?"
+    "How does DiLaServe achieve high SLO attainment for diffusion language models?"
   );
   const [collection, setCollection] =
     useState<CollectionType>("arxiv_semantic_512");
-  const [strategy, setStrategy] = useState<StrategyType>("hybrid_rerank");
+  const [strategy, setStrategy] = useState<StrategyType>("hybrid");
   const [topK, setTopK] = useState<number>(5);
   const [generateAnswer, setGenerateAnswer] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
@@ -60,7 +59,9 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
   const [result, setResult] = useState<QueryResponse | null>(null);
 
   const [activeChunkIndex, setActiveChunkIndex] = useState<number | null>(null);
-  const [expandedChunks, setExpandedChunks] = useState<Record<number, boolean>>({});
+  const [expandedChunks, setExpandedChunks] = useState<Record<number, boolean>>(
+    {}
+  );
   const [passageFilter, setPassageFilter] = useState<string>("");
 
   const [saving, setSaving] = useState<boolean>(false);
@@ -124,7 +125,7 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
       setError(
         typeof detail === "string"
           ? detail
-          : "Unable to reach the FastAPI retrieval service. If Render was idle, wait a moment and retry."
+          : "Unable to reach the FastAPI retrieval service. If the backend was idle, wait a few seconds and retry."
       );
     } finally {
       setLoading(false);
@@ -197,32 +198,103 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
     setTimeout(() => setCopiedChunkIdx(null), 2000);
   };
 
-  const renderCitedAnswer = (text: string) => {
-    const parts = text.split(/(\[\d+\])/g);
-    return parts.map((part, idx) => {
-      const match = part.match(/^\[(\d+)\]$/);
-      if (match) {
-        const citationNum = parseInt(match[1], 10);
+  const renderInlineTokens = (line: string, keyPrefix: string) => {
+    const tokens = line.split(/(\[\d+\]|\*\*[^*]+\*\*)/g);
+    return tokens.map((token, idx) => {
+      const citMatch = token.match(/^\[(\d+)\]$/);
+      if (citMatch) {
+        const citationNum = parseInt(citMatch[1], 10);
         const chunk = result?.chunks[citationNum - 1];
         const paperId = chunk?.metadata?.paper_id;
         return (
           <button
-            key={idx}
+            key={`${keyPrefix}-c-${idx}`}
             type="button"
             onClick={() => handleCitationClick(citationNum)}
             title={
               paperId
-                ? `Inspect source [${citationNum}] (arXiv:${paperId})`
+                ? `Jump to passage [${citationNum}] · arXiv:${paperId}`
                 : `Jump to passage [${citationNum}]`
             }
-            className="mx-0.5 inline-flex items-center px-1.5 py-0.2 rounded text-[11px] font-mono font-medium bg-accent-soft text-accent border border-accent-border hover:bg-accent hover:text-canvas transition cursor-pointer align-baseline"
+            className="mx-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-medium bg-accent-soft text-accent border border-accent-border hover:bg-accent hover:text-accent-fg transition cursor-pointer align-baseline"
           >
             [{citationNum}]
           </button>
         );
       }
-      return <span key={idx}>{part}</span>;
+      const boldMatch = token.match(/^\*\*([^*]+)\*\*$/);
+      if (boldMatch) {
+        return (
+          <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-ink-primary">
+            {boldMatch[1]}
+          </strong>
+        );
+      }
+      return <span key={`${keyPrefix}-t-${idx}`}>{token}</span>;
     });
+  };
+
+  const renderCitedAnswer = (text: string) => {
+    const lines = text.split(/\r?\n/);
+    const blocks: React.ReactNode[] = [];
+    let listItems: string[] = [];
+    let listOrdered = false;
+
+    const flushList = (keySeed: number) => {
+      if (listItems.length === 0) return;
+      const Tag = listOrdered ? "ol" : "ul";
+      const listCls = listOrdered
+        ? "space-y-2 pl-5 list-decimal marker:text-accent marker:font-mono marker:text-xs"
+        : "space-y-2 pl-5 list-disc marker:text-accent";
+      blocks.push(
+        <Tag key={`list-${keySeed}`} className={listCls}>
+          {listItems.map((item, i) => (
+            <li key={i} className="pl-1">
+              {renderInlineTokens(item, `li-${keySeed}-${i}`)}
+            </li>
+          ))}
+        </Tag>
+      );
+      listItems = [];
+    };
+
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line) {
+        return;
+      }
+      const ulMatch = line.match(/^[-*•]\s+(.+)$/);
+      if (ulMatch) {
+        if (listItems.length > 0 && listOrdered) flushList(idx);
+        listOrdered = false;
+        listItems.push(ulMatch[1]);
+        return;
+      }
+      const olMatch = line.match(/^\d+[.)]\s+(.+)$/);
+      if (olMatch) {
+        if (listItems.length > 0 && !listOrdered) flushList(idx);
+        listOrdered = true;
+        listItems.push(olMatch[1]);
+        return;
+      }
+      flushList(idx);
+      const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+      if (headingMatch) {
+        blocks.push(
+          <h3 key={`h-${idx}`} className="text-[16.5px] font-semibold text-ink-primary pt-1">
+            {renderInlineTokens(headingMatch[1], `h-${idx}`)}
+          </h3>
+        );
+        return;
+      }
+      blocks.push(
+        <p key={`p-${idx}`}>
+          {renderInlineTokens(line, `p-${idx}`)}
+        </p>
+      );
+    });
+    flushList(lines.length);
+    return <div className="space-y-3.5">{blocks}</div>;
   };
 
   const activeCollectionMeta = getCollectionMeta(collection);
@@ -258,48 +330,40 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
   }, [result, passageFilter]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Page Header */}
-      <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div>
-          <h1 className="font-serif text-2xl font-semibold text-ink-primary tracking-tight">
-            Literature Query & Citation Workbench
-          </h1>
-          <p className="text-xs text-ink-secondary mt-1">
-            Query 20 full-length arXiv papers across configurable chunking indices and retrieval pipelines.
-          </p>
-        </div>
-        <div className="font-mono text-[11px] text-ink-muted">
-          2,735 indexed vectors · BAAI/bge-small-en-v1.5
-        </div>
-      </div>
+      <header className="space-y-1.5">
+        <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+          Literature Search &amp; Synthesis
+        </h1>
+        <p className="text-sm text-ink-secondary max-w-2xl">
+          Search 20 full-length arXiv CS papers across four chunking indices and inspect the exact retrieved passages behind every synthesized claim.
+        </p>
+      </header>
 
-      {/* Query & Pipeline Configuration Panel */}
-      <form
-        onSubmit={handleSubmit}
-        className="bg-surface border border-hairline rounded-lg p-4 sm:p-5 space-y-4"
-      >
-        {/* Search Input Row */}
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-3.5" />
+      {/* Open Central Search Bar & Inline Pipeline Controls */}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="flex flex-col sm:flex-row gap-2.5 bg-surface border border-hairline-strong rounded-lg p-1.5 shadow-sm focus-within:border-accent transition">
+          <div className="relative flex-1 flex items-center">
+            <Search className="w-4 h-4 text-ink-muted ml-3 shrink-0" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Ask a research question over the indexed arXiv literature..."
-              className="w-full bg-canvas border border-hairline rounded-md pl-10 pr-3 py-2.5 text-sm text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent transition"
+              aria-label="Research query"
+              className="w-full bg-transparent px-3 py-2 text-[14.5px] text-ink-primary placeholder-ink-muted focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading || query.trim().length < 3}
-            className="px-5 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-45 text-canvas text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
+            className="px-5 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-45 text-accent-fg text-sm font-medium rounded-md flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
           >
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Retrieving
+                Searching
               </>
             ) : (
               <>
@@ -310,16 +374,20 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
           </button>
         </div>
 
-        {/* Retrieval Parameters Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-3 border-t border-hairline">
-          <div className="lg:col-span-4">
-            <label className="block text-[11px] font-medium text-ink-secondary mb-1">
-              Chunking Index
+        {/* Lightweight Inline Parameter Strip (no enclosing card) */}
+        <div className="flex flex-wrap items-end gap-x-5 gap-y-3 pb-4 border-b border-hairline">
+          <div className="min-w-[210px] flex-1 sm:flex-initial">
+            <label
+              htmlFor="ra-collection"
+              className="block text-xs font-medium text-ink-secondary mb-1"
+            >
+              Chunking index
             </label>
             <select
+              id="ra-collection"
               value={collection}
               onChange={(e) => setCollection(e.target.value as CollectionType)}
-              className="w-full bg-canvas border border-hairline rounded-md px-2.5 py-2 text-xs text-ink-primary focus:outline-none focus:border-accent"
+              className="w-full bg-surface border border-hairline hover:border-hairline-strong rounded-md px-3 py-1.5 text-[13px] text-ink-primary focus:outline-none focus:border-accent transition"
             >
               {COLLECTION_METADATA.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -329,14 +397,18 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             </select>
           </div>
 
-          <div className="lg:col-span-4">
-            <label className="block text-[11px] font-medium text-ink-secondary mb-1">
-              Retrieval Pipeline
+          <div className="min-w-[220px] flex-1 sm:flex-initial">
+            <label
+              htmlFor="ra-strategy"
+              className="block text-xs font-medium text-ink-secondary mb-1"
+            >
+              Retrieval pipeline
             </label>
             <select
+              id="ra-strategy"
               value={strategy}
               onChange={(e) => setStrategy(e.target.value as StrategyType)}
-              className="w-full bg-canvas border border-hairline rounded-md px-2.5 py-2 text-xs text-ink-primary focus:outline-none focus:border-accent"
+              className="w-full bg-surface border border-hairline hover:border-hairline-strong rounded-md px-3 py-1.5 text-[13px] text-ink-primary focus:outline-none focus:border-accent transition"
             >
               {STRATEGY_METADATA.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -346,19 +418,23 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             </select>
           </div>
 
-          <div className="lg:col-span-2">
-            <label className="block text-[11px] font-medium text-ink-secondary mb-1">
-              Passages (Top-K)
-            </label>
-            <div className="flex rounded-md border border-hairline bg-canvas p-0.5">
+          <div>
+            <span className="block text-xs font-medium text-ink-secondary mb-1">
+              Passages
+            </span>
+            <div
+              className="inline-flex rounded-md border border-hairline bg-surface p-0.5"
+              role="group"
+              aria-label="Top-K passages"
+            >
               {[3, 5, 10].map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setTopK(k)}
-                  className={`flex-1 py-1.5 text-xs font-mono rounded-sm transition cursor-pointer ${
+                  className={`px-2.5 py-1 text-xs font-mono rounded transition cursor-pointer ${
                     topK === k
-                      ? "bg-inset text-ink-primary font-semibold border border-hairline-strong"
+                      ? "bg-inset text-ink-primary font-semibold"
                       : "text-ink-muted hover:text-ink-primary"
                   }`}
                 >
@@ -368,132 +444,152 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-2 flex flex-col justify-end">
-            <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-hairline bg-canvas cursor-pointer select-none">
-              <span className="text-xs text-ink-secondary">LLM Synthesis</span>
-              <input
-                type="checkbox"
-                checked={generateAnswer}
-                onChange={(e) => setGenerateAnswer(e.target.checked)}
-                className="rounded border-hairline-strong bg-surface text-accent focus:ring-accent h-3.5 w-3.5"
-              />
-            </label>
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-hairline bg-surface hover:border-hairline-strong cursor-pointer select-none transition">
+            <input
+              type="checkbox"
+              checked={generateAnswer}
+              onChange={(e) => setGenerateAnswer(e.target.checked)}
+              className="rounded border-hairline-strong text-accent focus:ring-accent h-3.5 w-3.5"
+            />
+            <span className="text-[13px] text-ink-primary">
+              Synthesize brief
+            </span>
+          </label>
+
+          <div className="ml-auto hidden xl:flex items-center gap-1.5 text-xs text-ink-muted">
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>
+              {activeCollectionMeta.totalChunks.toLocaleString()} chunks · ~
+              {activeCollectionMeta.avgTokens.toLocaleString()} avg tokens
+            </span>
           </div>
         </div>
 
-        {/* Active Pipeline Execution Trace */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted pt-1">
-          <div className="flex flex-wrap items-center gap-1.5 font-mono">
-            <span className="text-ink-secondary">{activeCollectionMeta.shortLabel}</span>
-            <span>→</span>
-            {activeStrategyMeta.pipeline.map((step, i) => (
-              <React.Fragment key={step}>
-                <span className="px-1.5 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary">
-                  {step}
-                </span>
-                {i < activeStrategyMeta.pipeline.length - 1 && <span>→</span>}
-              </React.Fragment>
-            ))}
-            {generateAnswer && (
-              <>
-                <span>→</span>
-                <span className="px-1.5 py-0.5 rounded bg-canvas border border-hairline text-accent">
-                  Groq Cited Brief
-                </span>
-              </>
-            )}
-          </div>
-          <span className="font-mono text-[10px]">
-            {activeCollectionMeta.totalChunks.toLocaleString()} chunks · ~{activeCollectionMeta.avgTokens.toLocaleString()} tok/chunk
-          </span>
+        {/* Quiet Pipeline Flow Readout */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+          <span className="font-medium text-ink-secondary">Pipeline:</span>
+          <span>{activeCollectionMeta.label}</span>
+          <span>→</span>
+          {activeStrategyMeta.pipeline.map((step, i) => (
+            <React.Fragment key={step}>
+              <span className="px-2 py-0.5 rounded bg-inset text-ink-secondary text-[11px]">
+                {step}
+              </span>
+              {i < activeStrategyMeta.pipeline.length - 1 && <span>→</span>}
+            </React.Fragment>
+          ))}
+          {generateAnswer && (
+            <>
+              <span>→</span>
+              <span className="px-2 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-medium">
+                Cited synthesis
+              </span>
+            </>
+          )}
         </div>
       </form>
 
       {/* Error State */}
       {error && (
-        <div className="bg-crimson-soft border border-crimson/35 text-ink-primary px-4 py-3 rounded-lg text-xs flex items-start gap-3">
+        <div className="bg-crimson-soft border border-crimson/25 px-4 py-3.5 rounded-lg text-sm flex items-start gap-3">
           <AlertCircle className="w-4 h-4 text-crimson shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <div className="font-semibold text-crimson">Query failed</div>
-            <div className="text-ink-secondary leading-relaxed">{error}</div>
+            <div className="font-semibold text-crimson text-xs">
+              Query could not be completed
+            </div>
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              {error}
+            </p>
           </div>
         </div>
       )}
 
-      {/* Initial Empty State with Corpus Sample Queries */}
+      {/* Initial Empty State: Open Research Starters */}
       {!result && !loading && !error && (
-        <div className="bg-surface border border-hairline rounded-lg p-6 space-y-5">
-          <div>
+        <section className="pt-2 space-y-4">
+          <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-ink-primary">
-              Explore the Indexed arXiv Corpus
+              Sample research questions from the indexed corpus
             </h2>
-            <p className="text-xs text-ink-secondary mt-1 max-w-2xl leading-relaxed">
-              Run a query above or test one of the benchmarked research questions below.
-              Every synthesized claim cites retrieved passages inline so you can inspect the exact source excerpt.
-            </p>
+            <span className="text-xs text-ink-muted">
+              Click any question to run retrieval
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {CORPUS_SAMPLE_QUERIES.map((sample) => (
               <button
                 key={sample.label}
                 type="button"
                 onClick={() => handleSampleClick(sample.query)}
-                className="text-left p-3.5 rounded-md bg-canvas hover:bg-inset border border-hairline hover:border-hairline-strong transition cursor-pointer group"
+                className="text-left p-4 rounded-lg bg-surface hover:bg-inset/70 border border-hairline hover:border-hairline-strong transition cursor-pointer group"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-accent">
+                  <span className="text-xs font-medium text-accent">
                     {sample.label}
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-accent transition" />
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-accent group-hover:translate-x-0.5 transition" />
                 </div>
-                <p className="text-xs text-ink-primary mt-1.5 leading-relaxed">
+                <p className="text-[13.5px] text-ink-primary mt-1.5 leading-snug">
                   {sample.query}
                 </p>
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Loading State */}
+      {/* Loading Skeleton & Retrieval Progress */}
       {loading && (
-        <div className="bg-surface border border-hairline rounded-lg p-8 space-y-3">
-          <div className="flex items-center gap-3 text-sm font-medium text-ink-primary">
-            <Loader2 className="w-4 h-4 text-accent animate-spin" />
-            <span>
-              Executing {activeStrategyMeta.shortLabel} retrieval on{" "}
-              <code className="font-mono text-accent">{collection}</code> (top-{topK})
-            </span>
-          </div>
-          <div className="text-xs text-ink-secondary font-mono pl-7 space-y-1">
-            <div>1. Encoding query with BAAI/bge-small-en-v1.5</div>
-            <div>
-              2. Scoring candidates ({activeStrategyMeta.pipeline.join(" + ")})
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-2">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="flex items-center gap-2.5 text-sm font-medium text-ink-primary">
+              <Loader2 className="w-4 h-4 text-accent animate-spin" />
+              <span>
+                Retrieving top-{topK} passages from{" "}
+                <span className="font-mono text-accent">{collection}</span>
+                {generateAnswer ? " and synthesizing cited brief..." : "..."}
+              </span>
             </div>
-            {generateAnswer && (
-              <div>3. Synthesizing inline-cited research brief via Groq</div>
-            )}
+            <div className="bg-surface border border-hairline rounded-lg p-6 space-y-3 animate-pulse">
+              <div className="h-5 bg-inset rounded w-3/4" />
+              <div className="h-3.5 bg-inset rounded w-full mt-4" />
+              <div className="h-3.5 bg-inset rounded w-11/12" />
+              <div className="h-3.5 bg-inset rounded w-4/5" />
+              <div className="h-3.5 bg-inset rounded w-9/12" />
+            </div>
+          </div>
+          <div className="lg:col-span-5 space-y-3 animate-pulse">
+            <div className="h-4 bg-inset rounded w-40" />
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="bg-surface border border-hairline rounded-lg p-4 space-y-2"
+              >
+                <div className="h-3.5 bg-inset rounded w-2/3" />
+                <div className="h-3 bg-inset rounded w-full" />
+                <div className="h-3 bg-inset rounded w-5/6" />
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Results Workspace */}
+      {/* Editorial Results Workspace */}
       {result && !loading && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Synthesized Research Brief */}
-          <section className="lg:col-span-7 bg-surface border border-hairline rounded-lg overflow-hidden">
-            {/* Brief Toolbar */}
-            <div className="px-5 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-3 bg-inset/40">
-              <div className="flex items-center gap-2 text-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-2">
+          {/* Left Column: Synthesized Research Brief (Document Sheet) */}
+          <section className="lg:col-span-7 bg-surface border border-hairline rounded-lg shadow-sm overflow-hidden">
+            {/* Brief Header & Actions */}
+            <div className="px-6 py-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-ink-secondary">
                 <span className="font-semibold text-ink-primary">
-                  Synthesized Brief
+                  Research Brief
                 </span>
-                <span className="text-ink-muted">·</span>
-                <span className="font-mono text-[11px] text-ink-secondary">
-                  {getCollectionMeta(result.collection).shortLabel} /{" "}
-                  {getStrategyMeta(result.strategy).shortLabel}
-                </span>
+                <span className="mx-2 text-ink-muted">·</span>
+                <span>{getCollectionMeta(result.collection).label}</span>
+                <span className="mx-1.5 text-ink-muted">/</span>
+                <span>{getStrategyMeta(result.strategy).shortLabel}</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -501,17 +597,17 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyAnswer}
-                    className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded border border-hairline bg-canvas hover:bg-inset text-ink-secondary hover:text-ink-primary transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-hairline hover:border-hairline-strong bg-canvas hover:bg-inset text-ink-secondary hover:text-ink-primary transition cursor-pointer"
                   >
                     {copiedAnswer ? (
                       <>
-                        <Check className="w-3 h-3 text-sage" />
+                        <Check className="w-3.5 h-3.5 text-sage" />
                         Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3 h-3" />
-                        Copy
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy brief
                       </>
                     )}
                   </button>
@@ -524,7 +620,7 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                         value={targetCollectionId}
                         onChange={(e) => setTargetCollectionId(e.target.value)}
                         aria-label="Assign to saved collection"
-                        className="bg-canvas border border-hairline rounded px-2 py-1 text-[11px] text-ink-secondary focus:outline-none focus:border-accent max-w-[130px]"
+                        className="bg-canvas border border-hairline rounded-md px-2 py-1 text-xs text-ink-secondary focus:outline-none focus:border-accent max-w-[140px]"
                       >
                         <option value="">No collection</option>
                         {userCollections.map((c) => (
@@ -538,17 +634,17 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                       type="button"
                       onClick={handleSaveResult}
                       disabled={saving}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded border border-accent-border bg-accent-soft hover:bg-accent/20 text-accent transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border border-accent-border bg-accent-soft hover:bg-accent/15 text-accent transition cursor-pointer disabled:opacity-50"
                     >
                       {savedOk ? (
                         <>
-                          <Check className="w-3 h-3 text-sage" />
+                          <Check className="w-3.5 h-3.5 text-sage" />
                           Saved
                         </>
                       ) : (
                         <>
-                          <Bookmark className="w-3 h-3" />
-                          {user ? "Save" : "Sign in to Save"}
+                          <Bookmark className="w-3.5 h-3.5" />
+                          {user ? "Save" : "Sign in to save"}
                         </>
                       )}
                     </button>
@@ -558,44 +654,36 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             </div>
 
             {saveError && (
-              <div className="px-5 py-2 bg-crimson-soft border-b border-crimson/30 text-[11px] text-crimson">
+              <div className="px-6 py-2 bg-crimson-soft border-b border-crimson/25 text-xs text-crimson">
                 Could not save query: {saveError}
               </div>
             )}
 
-            {/* Query Title & Editorial Answer Body */}
-            <div className="p-5 sm:p-6 space-y-5">
-              <div className="border-b border-hairline pb-4">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-ink-muted mb-1">
-                  Research Question
-                </div>
-                <h2 className="font-serif text-lg font-medium text-ink-primary leading-snug">
-                  {result.query}
-                </h2>
-              </div>
+            {/* Brief Content */}
+            <div className="px-6 py-6 sm:px-8 sm:py-7 space-y-5">
+              <h2 className="font-serif text-[21px] font-semibold text-ink-primary leading-snug tracking-[-0.01em] pb-4 border-b border-hairline">
+                {result.query}
+              </h2>
 
               {result.answer ? (
-                <div className="font-serif text-[15.5px] leading-[1.78] text-ink-primary whitespace-pre-line">
+                <div className="font-serif text-[16px] leading-[1.78] text-ink-primary">
                   {renderCitedAnswer(result.answer)}
                 </div>
               ) : (
-                <div className="p-4 rounded-md bg-canvas border border-hairline text-xs text-ink-secondary leading-relaxed">
-                  LLM synthesis was skipped for this run. Inspect the{" "}
-                  <span className="font-mono text-ink-primary">
+                <div className="p-4 rounded-md bg-inset/60 text-xs text-ink-secondary leading-relaxed">
+                  LLM synthesis was disabled for this run. Review the{" "}
+                  <span className="font-mono font-medium text-ink-primary">
                     {result.chunks.length}
                   </span>{" "}
-                  ranked source passages in the evidence panel.
+                  retrieved source passages in the evidence panel.
                 </div>
               )}
             </div>
 
-            {/* Execution Latency Footer */}
-            <div className="px-5 py-3 border-t border-hairline bg-canvas/50 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-mono tabular-nums text-ink-secondary">
-              <span className="text-ink-muted uppercase text-[10px]">
-                Timings
-              </span>
+            {/* Technical Timing Footer */}
+            <div className="px-6 py-3 border-t border-hairline bg-inset/40 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-ink-secondary">
               <span>
-                Embed:{" "}
+                Embed{" "}
                 <strong className="text-ink-primary font-medium">
                   {(
                     result.timings.embedding_ms ??
@@ -606,7 +694,7 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                 </strong>
               </span>
               <span>
-                Dense:{" "}
+                Dense{" "}
                 <strong className="text-ink-primary font-medium">
                   {(
                     result.timings.dense_ms ??
@@ -617,7 +705,7 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                 </strong>
               </span>
               <span>
-                BM25:{" "}
+                BM25{" "}
                 <strong className="text-ink-primary font-medium">
                   {(
                     result.timings.sparse_bm25_ms ??
@@ -630,7 +718,7 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
               {result.timings.rerank_ms !== undefined &&
                 result.timings.rerank_ms > 0 && (
                   <span>
-                    Rerank:{" "}
+                    Rerank{" "}
                     <strong className="text-ochre font-medium">
                       {result.timings.rerank_ms.toFixed(1)}ms
                     </strong>
@@ -639,14 +727,14 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
               {result.timings.generation_ms !== undefined &&
                 result.timings.generation_ms > 0 && (
                   <span>
-                    LLM:{" "}
+                    LLM{" "}
                     <strong className="text-sage font-medium">
                       {result.timings.generation_ms.toFixed(0)}ms
                     </strong>
                   </span>
                 )}
               <span className="ml-auto text-ink-primary">
-                Total:{" "}
+                Total{" "}
                 <strong>
                   {(
                     result.timings.total_ms ??
@@ -659,36 +747,34 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
             </div>
           </section>
 
-          {/* Right Column: Ranked Supporting Evidence */}
-          <aside className="lg:col-span-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-accent" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                  Supporting Evidence ({result.chunks.length})
-                </h3>
-              </div>
-              <span className="font-mono text-[11px] text-ink-muted">
-                {uniquePapersCount} {uniquePapersCount === 1 ? "paper" : "papers"}
+          {/* Right Column: Supporting Evidence (Open Divider Column) */}
+          <aside className="lg:col-span-5 lg:border-l lg:border-hairline lg:pl-7 space-y-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink-primary">
+                Supporting Evidence ({result.chunks.length})
+              </h3>
+              <span className="text-xs text-ink-muted">
+                Across {uniquePapersCount}{" "}
+                {uniquePapersCount === 1 ? "paper" : "papers"}
               </span>
             </div>
 
             {result.chunks.length > 2 && (
               <div className="relative">
-                <Filter className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={passageFilter}
                   onChange={(e) => setPassageFilter(e.target.value)}
-                  placeholder="Filter passages by keyword, title, or arXiv ID..."
-                  className="w-full bg-surface border border-hairline rounded-md pl-8 pr-3 py-1.5 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent"
+                  placeholder="Filter evidence by keyword, title, or arXiv ID..."
+                  className="w-full bg-surface border border-hairline rounded-md pl-9 pr-3 py-1.5 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent"
                 />
               </div>
             )}
 
-            <div className="space-y-2.5 lg:max-h-[760px] lg:overflow-y-auto pr-0.5">
+            <div className="divide-y divide-hairline lg:max-h-[780px] lg:overflow-y-auto pr-1">
               {filteredChunks.length === 0 ? (
-                <div className="p-6 text-center bg-surface border border-hairline rounded-lg text-xs text-ink-muted">
+                <div className="py-8 text-center text-xs text-ink-muted">
                   No retrieved passages match &ldquo;{passageFilter}&rdquo;.
                 </div>
               ) : (
@@ -706,45 +792,45 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                     <article
                       key={chunk.id || originalIndex}
                       ref={(el) => {
-                        chunkRefs.current[originalIndex] = el as HTMLDivElement | null;
+                        chunkRefs.current[originalIndex] =
+                          el as HTMLDivElement | null;
                       }}
                       onClick={() => setActiveChunkIndex(originalIndex)}
-                      className={`rounded-lg p-4 border transition cursor-pointer ${
+                      className={`py-4 px-3 -mx-3 rounded-md transition cursor-pointer ${
                         isHighlighted
-                          ? "bg-inset border-accent"
-                          : "bg-surface border-hairline hover:border-hairline-strong"
+                          ? "bg-accent-soft ring-1 ring-accent-border"
+                          : "hover:bg-inset/50"
                       }`}
                     >
-                      {/* Citation & Paper Header */}
-                      <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="flex items-start justify-between gap-2 mb-1.5">
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded bg-accent-soft text-accent border border-accent-border">
+                            <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded bg-accent-soft text-accent">
                               [{originalIndex + 1}]
                             </span>
-                            <span className="text-[11px] font-mono text-ink-secondary">
+                            <span className="font-mono text-[11px] text-ink-secondary">
                               arXiv:{paperId}
                             </span>
                             {chunkIndex !== undefined && (
-                              <span className="text-[10px] font-mono text-ink-muted">
-                                chunk #{chunkIndex}
+                              <span className="font-mono text-[11px] text-ink-muted">
+                                #{chunkIndex}
                               </span>
                             )}
                             {tokenCount !== undefined && (
-                              <span className="text-[10px] font-mono text-ink-muted">
+                              <span className="font-mono text-[11px] text-ink-muted">
                                 {tokenCount} tok
                               </span>
                             )}
                           </div>
                           {paperTitle && paperTitle !== "Unknown Title" && (
-                            <h4 className="text-xs font-semibold text-ink-primary leading-snug">
+                            <h4 className="text-[13px] font-semibold text-ink-primary leading-snug">
                               {String(paperTitle)}
                             </h4>
                           )}
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[11px] font-mono tabular-nums text-sage bg-sage-soft px-1.5 py-0.5 rounded">
+                          <span className="font-mono text-[11px] tabular-nums text-sage bg-sage-soft px-1.5 py-0.5 rounded">
                             {Number(chunk.score ?? 0).toFixed(4)}
                           </span>
                           {paperId !== "Unknown" && (
@@ -762,17 +848,15 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                         </div>
                       </div>
 
-                      {/* Excerpt Body */}
                       <p
-                        className={`text-xs text-ink-secondary leading-relaxed ${
-                          isExpanded ? "" : "line-clamp-5"
+                        className={`text-[13px] text-ink-secondary leading-[1.6] ${
+                          isExpanded ? "" : "line-clamp-4"
                         }`}
                       >
                         {chunk.document}
                       </p>
 
-                      {/* Card Actions */}
-                      <div className="mt-2.5 pt-2 border-t border-hairline/70 flex items-center justify-between text-[11px]">
+                      <div className="mt-2 flex items-center justify-between text-xs">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -786,11 +870,12 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                         >
                           {isExpanded ? (
                             <>
-                              <ChevronUp className="w-3 h-3" /> Collapse
+                              <ChevronUp className="w-3.5 h-3.5" /> Collapse
                             </>
                           ) : (
                             <>
-                              <ChevronDown className="w-3 h-3" /> Read full excerpt
+                              <ChevronDown className="w-3.5 h-3.5" /> Read full
+                              excerpt
                             </>
                           )}
                         </button>
@@ -805,11 +890,11 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
                         >
                           {copiedChunkIdx === originalIndex ? (
                             <>
-                              <Check className="w-3 h-3 text-sage" /> Copied
+                              <Check className="w-3.5 h-3.5 text-sage" /> Copied
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3 h-3" /> Copy excerpt
+                              <Copy className="w-3.5 h-3.5" /> Copy
                             </>
                           )}
                         </button>

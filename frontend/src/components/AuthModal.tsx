@@ -20,7 +20,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) {
-      setError("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
+      setError(
+        "Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
+      );
       return;
     }
     setLoading(true);
@@ -44,7 +46,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         if (data.session) {
           onClose();
         } else {
-          setMessage("Account created. Check your inbox to confirm your email before signing in.");
+          setMessage(
+            "Account created. Check your inbox to confirm your email before signing in."
+          );
         }
       }
     } catch (err: unknown) {
@@ -56,29 +60,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-[1px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="bg-surface border border-hairline-strong rounded-lg w-full max-w-md p-6 space-y-5">
+      <div className="bg-surface border border-hairline-strong rounded-lg shadow-xl w-full max-w-md p-6 space-y-5">
         <div className="flex items-start justify-between border-b border-hairline pb-4">
           <div>
             <h2
               id="auth-modal-title"
               className="font-serif text-xl font-semibold text-ink-primary"
             >
-              {mode === "signin" ? "Sign in to ResearchGPT" : "Create research account"}
+              {mode === "signin"
+                ? "Sign in to ResearchGPT"
+                : "Create a research account"}
             </h2>
             <p className="text-xs text-ink-secondary mt-1">
-              Sync collection presets and saved literature notes via Supabase.
+              Save collection presets and archive cited literature queries.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="text-ink-muted hover:text-ink-primary p-1 rounded hover:bg-inset transition cursor-pointer"
+            className="text-ink-muted hover:text-ink-primary p-1 rounded-md hover:bg-inset transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -121,14 +127,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 text-xs text-crimson bg-crimson-soft border border-crimson/30 rounded-md p-3">
+            <div className="flex items-start gap-2 text-xs text-crimson bg-crimson-soft border border-crimson/25 rounded-md p-3">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {message && (
-            <div className="flex items-start gap-2 text-xs text-sage bg-sage-soft border border-sage/30 rounded-md p-3">
+            <div className="flex items-start gap-2 text-xs text-sage bg-sage-soft border border-sage/25 rounded-md p-3">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{message}</span>
             </div>
@@ -137,7 +143,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 bg-accent hover:bg-accent-hover disabled:opacity-50 text-canvas text-sm font-semibold rounded-md transition flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 px-4 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-fg text-sm font-semibold rounded-md transition flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {mode === "signin" ? "Sign In" : "Create Account"}

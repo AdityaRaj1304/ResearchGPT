@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -8,7 +8,18 @@
       name="description"
       content="ResearchGPT: Empirical RAG Architecture, Chunking Ablation, and Academic Literature Synthesis over arXiv CS Papers"
     />
-    <title>ResearchGPT — Empirical RAG & Literature Workbench</title>
+    <title>ResearchGPT — Empirical RAG &amp; Literature Workbench</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("researchgpt-theme");
+          var isDark = saved === "dark";
+          var root = document.documentElement;
+          root.classList.toggle("dark", isDark);
+          root.style.colorScheme = isDark ? "dark" : "light";
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,7 +27,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#0E1116] text-[#ECEFF4] min-h-screen">
+  <body class="bg-canvas text-ink-primary min-h-screen antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

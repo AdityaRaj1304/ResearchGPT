@@ -174,12 +174,12 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
 
   if (!isSupabaseConfigured) {
     return (
-      <div className="bg-surface border border-hairline rounded-lg p-8 text-center space-y-2">
-        <AlertCircle className="w-6 h-6 text-ochre mx-auto" />
-        <h2 className="text-sm font-semibold text-ink-primary">
+      <div className="py-12 max-w-lg space-y-2">
+        <div className="flex items-center gap-2 text-ochre font-semibold text-sm">
+          <AlertCircle className="w-4 h-4" />
           Supabase Not Configured
-        </h2>
-        <p className="text-xs text-ink-secondary max-w-md mx-auto">
+        </div>
+        <p className="text-xs text-ink-secondary leading-relaxed">
           Configure <code className="font-mono">VITE_SUPABASE_URL</code> and{" "}
           <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> to enable saved
           collections and authenticated research history.
@@ -190,33 +190,32 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
 
   if (!user) {
     return (
-      <div className="space-y-6">
-        <div className="border-b border-hairline pb-4">
-          <h1 className="font-serif text-2xl font-semibold text-ink-primary tracking-tight">
-            Saved Research Workspace
+      <div className="space-y-8">
+        <header className="space-y-1.5 border-b border-hairline pb-5">
+          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+            Saved Research Library
           </h1>
-          <p className="text-xs text-ink-secondary mt-1">
-            Organize retrieval presets and archive cited answers with source excerpts.
+          <p className="text-sm text-ink-secondary">
+            Organize collection presets and archive synthesized research briefs with source excerpts.
           </p>
-        </div>
+        </header>
 
-        <div className="bg-surface border border-hairline rounded-lg p-8 sm:p-10 max-w-xl space-y-4">
-          <div className="flex items-center gap-2.5 text-ink-primary">
+        <div className="max-w-lg space-y-4">
+          <div className="flex items-center gap-2 text-ink-primary">
             <Lock className="w-4 h-4 text-accent" />
             <h2 className="text-base font-semibold">
-              Sign in to access your research workspace
+              Sign in to access your library
             </h2>
           </div>
-          <p className="text-xs text-ink-secondary leading-relaxed">
-            Your saved collection presets and literature query archives are stored
-            in Supabase PostgreSQL with Row-Level Security so only your account can view or manage them.
+          <p className="text-sm text-ink-secondary leading-relaxed">
+            Your saved collection presets and literature query archives are stored in Supabase PostgreSQL with Row-Level Security, scoped privately to your account.
           </p>
           <button
             type="button"
             onClick={onOpenAuth}
-            className="px-4 py-2 bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold rounded-md transition cursor-pointer"
+            className="px-4 py-2 bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium rounded-md transition cursor-pointer"
           >
-            Sign In or Create Account
+            Sign in or create account
           </button>
         </div>
       </div>
@@ -224,14 +223,14 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Page Header */}
-      <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-2xl font-semibold text-ink-primary tracking-tight">
-            Saved Research Workspace
+      <header className="border-b border-hairline pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <h1 className="font-serif text-[26px] sm:text-[30px] font-semibold text-ink-primary tracking-[-0.02em] leading-tight">
+            Saved Research Library
           </h1>
-          <p className="text-xs text-ink-secondary mt-1">
+          <p className="text-sm text-ink-secondary">
             {collections.length} collection{" "}
             {collections.length === 1 ? "preset" : "presets"} · {queries.length}{" "}
             archived {queries.length === 1 ? "query" : "queries"}
@@ -241,15 +240,15 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
         <button
           type="button"
           onClick={() => setShowNewForm((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold transition cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent hover:bg-accent-hover text-accent-fg text-xs font-medium transition cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-3.5 h-3.5" />
-          New Collection Preset
+          New collection preset
         </button>
-      </div>
+      </header>
 
       {error && (
-        <div className="bg-crimson-soft border border-crimson/35 text-xs p-3 rounded-lg flex items-center gap-2">
+        <div className="bg-crimson-soft border border-crimson/25 text-xs p-3 rounded-lg flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-crimson shrink-0" />
           <span className="text-ink-primary">{error}</span>
         </div>
@@ -263,7 +262,7 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
         >
           <div className="flex items-center gap-2 text-xs font-semibold text-ink-primary">
             <FolderPlus className="w-4 h-4 text-accent" />
-            Create Collection Preset
+            New collection preset
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <input
@@ -271,7 +270,7 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Collection name (e.g. Long-Context Notes)"
+              placeholder="Collection name"
               className="bg-canvas border border-hairline rounded-md px-3 py-2 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent"
             />
             <input
@@ -288,7 +287,7 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
             >
               {COLLECTION_METADATA.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.shortLabel} ({c.id})
+                  {c.label} ({c.id})
                 </option>
               ))}
             </select>
@@ -307,7 +306,7 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
               <button
                 type="submit"
                 disabled={creating}
-                className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-canvas text-xs font-semibold rounded-md transition cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-fg text-xs font-medium rounded-md transition cursor-pointer flex items-center gap-1.5"
               >
                 {creating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Save
@@ -318,41 +317,41 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
       )}
 
       {loading ? (
-        <div className="py-12 flex items-center justify-center gap-2 text-xs text-ink-secondary">
+        <div className="py-12 flex items-center gap-2.5 text-sm text-ink-secondary">
           <Loader2 className="w-4 h-4 animate-spin text-accent" />
-          <span>Loading saved collections and archived queries...</span>
+          <span>Loading your saved research library...</span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Pane: Collections Filter & Presets */}
-          <aside className="lg:col-span-4 bg-surface border border-hairline rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-hairline text-xs font-semibold text-ink-primary flex items-center justify-between">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Library Rail: Collections */}
+          <aside className="lg:col-span-4 space-y-3">
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary px-1">
               <span>Collections</span>
-              <span className="font-mono text-[11px] text-ink-muted">
+              <span className="font-mono text-ink-muted">
                 {collections.length}
               </span>
             </div>
 
-            <div className="p-2 space-y-1">
+            <div className="space-y-1">
               <button
                 type="button"
                 onClick={() => setSelectedCollectionId("all")}
                 className={`w-full px-3 py-2 rounded-md text-left text-xs flex items-center justify-between transition cursor-pointer ${
                   selectedCollectionId === "all"
-                    ? "bg-inset text-ink-primary border border-hairline-strong font-medium"
-                    : "text-ink-secondary hover:bg-inset/50 border border-transparent"
+                    ? "bg-inset text-ink-primary font-semibold"
+                    : "text-ink-secondary hover:bg-inset/60"
                 }`}
               >
-                <span>All Saved Queries</span>
-                <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                <span>All saved queries</span>
+                <span className="font-mono text-ink-muted tabular-nums">
                   {queries.length}
                 </span>
               </button>
 
               {collections.length === 0 ? (
-                <div className="px-3 py-4 text-[11px] text-ink-muted leading-relaxed">
-                  No collection presets yet. Create one to store preferred index and strategy settings.
-                </div>
+                <p className="px-3 py-3 text-xs text-ink-muted leading-relaxed">
+                  No collection presets yet. Create one to group related queries and launch favorite retrieval settings.
+                </p>
               ) : (
                 collections.map((col) => {
                   const active = selectedCollectionId === col.id;
@@ -360,10 +359,8 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
                   return (
                     <div
                       key={col.id}
-                      className={`rounded-md border transition ${
-                        active
-                          ? "bg-inset border-hairline-strong"
-                          : "border-transparent hover:bg-inset/40"
+                      className={`rounded-md transition ${
+                        active ? "bg-inset" : "hover:bg-inset/50"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 p-2.5">
@@ -373,25 +370,31 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
                           className="text-left min-w-0 flex-1 cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-ink-primary truncate">
+                            <span
+                              className={`text-xs truncate ${
+                                active
+                                  ? "font-semibold text-ink-primary"
+                                  : "font-medium text-ink-primary"
+                              }`}
+                            >
                               {col.name}
                             </span>
-                            <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+                            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                               {count}
                             </span>
                           </div>
                           {col.description && (
-                            <p className="text-[11px] text-ink-muted truncate mt-0.5">
+                            <p className="text-[11px] text-ink-secondary truncate mt-0.5">
                               {col.description}
                             </p>
                           )}
-                          <div className="font-mono text-[10px] text-accent mt-1">
-                            {getCollectionMeta(col.chroma_collection).shortLabel}{" "}
-                            · {getStrategyMeta(col.default_strategy).shortLabel}
+                          <div className="text-[11px] text-accent mt-1">
+                            {getCollectionMeta(col.chroma_collection).label} ·{" "}
+                            {getStrategyMeta(col.default_strategy).shortLabel}
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={() =>
@@ -423,35 +426,35 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
             </div>
           </aside>
 
-          {/* Right Pane: Saved Queries List & Detail */}
-          <section className="lg:col-span-8 space-y-3">
+          {/* Right Pane: Open Saved Query Feed */}
+          <section className="lg:col-span-8 lg:border-l lg:border-hairline lg:pl-7 space-y-4">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search archived queries, synthesized answers, or collection IDs..."
-                className="w-full bg-surface border border-hairline rounded-md pl-8.5 pr-3 py-2 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent"
+                placeholder="Search archived queries, answers, or collection names..."
+                className="w-full bg-surface border border-hairline rounded-md pl-9 pr-3 py-2 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent"
               />
             </div>
 
             {filteredQueries.length === 0 ? (
-              <div className="bg-surface border border-hairline rounded-lg p-8 text-center space-y-2">
+              <div className="py-12 text-center space-y-2 border-t border-hairline">
                 <Bookmark className="w-5 h-5 text-ink-muted mx-auto" />
-                <div className="text-xs font-medium text-ink-primary">
+                <div className="text-sm font-medium text-ink-primary">
                   {queries.length === 0
                     ? "No archived queries yet"
-                    : "No saved queries match your filter"}
+                    : "No saved queries match your search"}
                 </div>
-                <p className="text-[11px] text-ink-muted max-w-md mx-auto">
+                <p className="text-xs text-ink-secondary max-w-md mx-auto">
                   {queries.length === 0
-                    ? "Run a query in Literature Query and click Save to archive the synthesized brief and its supporting passages here."
-                    : "Clear the search filter or select All Saved Queries on the left."}
+                    ? "Run a query in Literature Query and click Save to archive the synthesized brief and source passages."
+                    : "Try clearing the search box or switching to All saved queries."}
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-hairline border-t border-hairline">
                 {filteredQueries.map((q) => {
                   const isExpanded = expandedQueryId === q.id;
                   const parentCol = q.collection_id
@@ -459,108 +462,106 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
                     : undefined;
 
                   return (
-                    <article
-                      key={q.id}
-                      className="bg-surface border border-hairline rounded-lg overflow-hidden"
-                    >
-                      <div className="p-4 space-y-2.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
-                            <h3 className="font-serif text-[15px] font-medium text-ink-primary leading-snug">
-                              {q.query_text}
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-ink-muted">
-                              <span className="text-accent">
-                                {getCollectionMeta(q.chroma_collection).shortLabel}
-                              </span>
-                              <span>·</span>
-                              <span>{getStrategyMeta(q.strategy).shortLabel}</span>
-                              <span>·</span>
-                              <span>top_k={q.top_k}</span>
-                              {parentCol && (
-                                <>
-                                  <span>·</span>
-                                  <span className="px-1.5 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary">
-                                    {parentCol.name}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onLoadQuery(
-                                  q.query_text,
-                                  q.chroma_collection,
-                                  q.strategy
-                                )
-                              }
-                              title="Re-run in Literature Query"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-hairline bg-canvas hover:bg-inset text-[11px] text-ink-secondary hover:text-accent transition cursor-pointer"
-                            >
-                              <Play className="w-3 h-3" />
-                              Re-run
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteQuery(q.id)}
-                              title="Delete archived query"
-                              className="p-1.5 rounded text-ink-muted hover:text-crimson hover:bg-inset transition cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                    <article key={q.id} className="py-5 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <h3 className="font-serif text-[17px] font-medium text-ink-primary leading-snug">
+                            {q.query_text}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                            <span className="text-accent font-medium">
+                              {getCollectionMeta(q.chroma_collection).label}
+                            </span>
+                            <span className="text-ink-muted">·</span>
+                            <span>{getStrategyMeta(q.strategy).shortLabel}</span>
+                            <span className="text-ink-muted">·</span>
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              top_k={q.top_k}
+                            </span>
+                            {parentCol && (
+                              <>
+                                <span className="text-ink-muted">·</span>
+                                <span className="px-2 py-0.5 rounded bg-inset text-[11px] text-ink-primary">
+                                  {parentCol.name}
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
 
-                        {q.answer && !isExpanded && (
-                          <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
-                            {q.answer}
-                          </p>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedQueryId(isExpanded ? null : q.id)
-                          }
-                          className="inline-flex items-center gap-1 text-[11px] text-accent hover:text-accent-hover cursor-pointer"
-                        >
-                          {isExpanded ? (
-                            <>
-                              <ChevronUp className="w-3 h-3" /> Hide saved brief
-                              &amp; passages ({q.chunks?.length || 0})
-                            </>
-                          ) : (
-                            <>
-                              <ChevronDown className="w-3 h-3" /> Read saved
-                              brief &amp; passages ({q.chunks?.length || 0})
-                            </>
-                          )}
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onLoadQuery(
+                                q.query_text,
+                                q.chroma_collection,
+                                q.strategy
+                              )
+                            }
+                            title="Re-run in Literature Query"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-hairline bg-surface hover:bg-inset text-xs text-ink-secondary hover:text-accent transition cursor-pointer"
+                          >
+                            <Play className="w-3 h-3" />
+                            Re-run
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteQuery(q.id)}
+                            title="Delete archived query"
+                            className="p-1.5 rounded-md text-ink-muted hover:text-crimson hover:bg-inset transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
+                      {q.answer && !isExpanded && (
+                        <p className="text-[13px] text-ink-secondary line-clamp-2 leading-relaxed">
+                          {q.answer}
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedQueryId(isExpanded ? null : q.id)
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover cursor-pointer"
+                      >
+                        {isExpanded ? (
+                          <>
+                            <ChevronUp className="w-3.5 h-3.5" /> Hide archived
+                            brief &amp; passages ({q.chunks?.length || 0})
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="w-3.5 h-3.5" /> Read
+                            archived brief &amp; passages (
+                            {q.chunks?.length || 0})
+                          </>
+                        )}
+                      </button>
+
                       {isExpanded && (
-                        <div className="border-t border-hairline bg-canvas/50 p-4 space-y-4">
+                        <div className="mt-3 bg-surface border border-hairline rounded-lg p-5 space-y-5">
                           {q.answer && (
                             <div className="space-y-1.5">
-                              <div className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                                Archived Answer
+                              <div className="text-xs font-semibold text-ink-secondary">
+                                Synthesized brief
                               </div>
-                              <div className="font-serif text-sm leading-relaxed text-ink-primary whitespace-pre-line">
+                              <div className="font-serif text-[15px] leading-[1.75] text-ink-primary whitespace-pre-line">
                                 {q.answer}
                               </div>
                             </div>
                           )}
 
                           {q.chunks && q.chunks.length > 0 && (
-                            <div className="space-y-2">
-                              <div className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                                Supporting Passages ({q.chunks.length})
+                            <div className="space-y-2.5 pt-3 border-t border-hairline">
+                              <div className="text-xs font-semibold text-ink-secondary">
+                                Supporting passages ({q.chunks.length})
                               </div>
-                              <div className="space-y-2">
+                              <div className="divide-y divide-hairline">
                                 {q.chunks.map((chunk, cIdx) => {
                                   const pid = String(
                                     chunk.metadata?.paper_id || "Unknown"
@@ -568,9 +569,9 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
                                   return (
                                     <div
                                       key={chunk.id || cIdx}
-                                      className="p-3 rounded border border-hairline bg-surface space-y-1"
+                                      className="py-3 first:pt-1 last:pb-0 space-y-1"
                                     >
-                                      <div className="flex items-center justify-between text-[11px] font-mono">
+                                      <div className="flex items-center justify-between text-xs font-mono">
                                         <span className="text-accent">
                                           [{cIdx + 1}] arXiv:{pid}
                                         </span>
@@ -582,7 +583,7 @@ export const SavedCollections: React.FC<SavedCollectionsProps> = ({
                                             className="inline-flex items-center gap-1 text-ink-muted hover:text-accent"
                                           >
                                             arXiv{" "}
-                                            <ExternalLink className="w-2.5 h-2.5" />
+                                            <ExternalLink className="w-3 h-3" />
                                           </a>
                                         )}
                                       </div>

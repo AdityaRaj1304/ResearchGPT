@@ -90,20 +90,20 @@ export const STRATEGY_METADATA: StrategyMeta[] = [
 
 export const CORPUS_SAMPLE_QUERIES: { label: string; query: string }[] = [
   {
-    label: "Chunking & RAG",
-    query: "How does semantic chunking compare to fixed-size token windows for long-context retrieval?",
+    label: "Diffusion LM Serving",
+    query: "How does DiLaServe achieve high SLO attainment for diffusion language models?",
   },
   {
-    label: "Hallucination Detection",
-    query: "Token-level hallucination detection methods and truthfulness evaluation in language models",
+    label: "Token Influence Decay",
+    query: "How does token influence decay with distance in trained language models?",
   },
   {
-    label: "Graph-Augmented RAG",
-    query: "How do knowledge graphs improve multi-hop reasoning in retrieval-augmented generation?",
+    label: "Evolution Fine-Tuning",
+    query: "How does Evolution Fine-Tuning learn to discover across optimization tasks?",
   },
   {
-    label: "Adaptive Retrieval",
-    query: "Adaptive budgeted retrieval frameworks and confidence-guided QA systems",
+    label: "Narrative Coherence",
+    query: "What is the information-geometric justification for composite coherence in narrative extraction?",
   },
 ];
 
