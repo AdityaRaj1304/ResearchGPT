@@ -3,8 +3,21 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white;
+    @apply bg-canvas text-ink-primary antialiased selection:bg-accent/30 selection:text-ink-primary;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #262C38 transparent;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

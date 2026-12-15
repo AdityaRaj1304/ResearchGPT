@@ -1,19 +1,32 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Search,
-  Sparkles,
-  Clock,
   BookOpen,
   ExternalLink,
   Loader2,
   AlertCircle,
-  FileText,
   Bookmark,
   Check,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  ArrowRight,
+  Filter,
 } from "lucide-react";
 import { researchApi } from "../api/client";
-import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import {
+  supabase,
+  isSupabaseConfigured,
+  type SavedCollection,
+} from "../lib/supabase";
+import {
+  COLLECTION_METADATA,
+  STRATEGY_METADATA,
+  CORPUS_SAMPLE_QUERIES,
+  getCollectionMeta,
+  getStrategyMeta,
+} from "../lib/researchMeta";
 import type { CollectionType, StrategyType, QueryResponse } from "../types/api";
 
 export interface ResearchPreset {
@@ -37,16 +50,27 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
   const [query, setQuery] = useState(
     "How does semantic chunking compare to fixed-size token windows for long-context retrieval?"
   );
-  const [collection, setCollection] = useState<CollectionType>("arxiv_semantic_512");
+  const [collection, setCollection] =
+    useState<CollectionType>("arxiv_semantic_512");
   const [strategy, setStrategy] = useState<StrategyType>("hybrid_rerank");
   const [topK, setTopK] = useState<number>(5);
   const [generateAnswer, setGenerateAnswer] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QueryResponse | null>(null);
+
   const [activeChunkIndex, setActiveChunkIndex] = useState<number | null>(null);
+  const [expandedChunks, setExpandedChunks] = useState<Record<number, boolean>>({});
+  const [passageFilter, setPassageFilter] = useState<string>("");
+
   const [saving, setSaving] = useState<boolean>(false);
   const [savedOk, setSavedOk] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [userCollections, setUserCollections] = useState<SavedCollection[]>([]);
+  const [targetCollectionId, setTargetCollectionId] = useState<string>("");
+
+  const [copiedAnswer, setCopiedAnswer] = useState<boolean>(false);
+  const [copiedChunkIdx, setCopiedChunkIdx] = useState<number | null>(null);
 
   const chunkRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -57,43 +81,38 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
     setStrategy(preset.strategy);
   }, [preset]);
 
-  const handleSaveResult = async () => {
-    if (!result) return;
-    if (!user) {
-      onOpenAuth?.();
+  useEffect(() => {
+    if (!supabase || !user) {
+      setUserCollections([]);
+      setTargetCollectionId("");
       return;
     }
-    if (!supabase) return;
-    setSaving(true);
-    try {
-      const { error: insertErr } = await supabase.from("saved_queries").insert({
-        user_id: user.id,
-        query_text: result.query,
-        chroma_collection: result.collection,
-        strategy: result.strategy,
-        top_k: result.top_k,
-        answer: result.answer,
-        chunks: result.chunks,
+    supabase
+      .from("saved_collections")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data) setUserCollections(data as SavedCollection[]);
       });
-      if (!insertErr) {
-        setSavedOk(true);
-        setTimeout(() => setSavedOk(false), 3000);
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
+  }, [user]);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
+  const executeQuery = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? query).trim();
+    if (q.length < 3) {
+      setError("Enter at least 3 characters to search the corpus.");
+      return;
+    }
     setLoading(true);
     setError(null);
+    setSaveError(null);
+    setSavedOk(false);
     setActiveChunkIndex(null);
+    setExpandedChunks({});
+    setPassageFilter("");
 
     try {
       const res = await researchApi.runQuery({
-        query: query.trim(),
+        query: q,
         collection,
         strategy,
         top_k: topK,
@@ -105,10 +124,51 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
       setError(
         typeof detail === "string"
           ? detail
-          : "Failed to execute query against backend. Ensure the FastAPI service is running."
+          : "Unable to reach the FastAPI retrieval service. If Render was idle, wait a moment and retry."
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    executeQuery();
+  };
+
+  const handleSampleClick = (sampleQuery: string) => {
+    setQuery(sampleQuery);
+    executeQuery(sampleQuery);
+  };
+
+  const handleSaveResult = async () => {
+    if (!result) return;
+    if (!user) {
+      onOpenAuth?.();
+      return;
+    }
+    if (!supabase) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { error: insertErr } = await supabase.from("saved_queries").insert({
+        user_id: user.id,
+        collection_id: targetCollectionId || null,
+        query_text: result.query,
+        chroma_collection: result.collection,
+        strategy: result.strategy,
+        top_k: result.top_k,
+        answer: result.answer,
+        chunks: result.chunks,
+      });
+      if (insertErr) {
+        setSaveError(insertErr.message);
+      } else {
+        setSavedOk(true);
+        setTimeout(() => setSavedOk(false), 3000);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -116,11 +176,25 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
     const targetIdx = index - 1;
     if (result && targetIdx >= 0 && targetIdx < result.chunks.length) {
       setActiveChunkIndex(targetIdx);
+      setExpandedChunks((prev) => ({ ...prev, [targetIdx]: true }));
       chunkRefs.current[targetIdx]?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
     }
+  };
+
+  const handleCopyAnswer = () => {
+    if (!result?.answer) return;
+    navigator.clipboard.writeText(result.answer);
+    setCopiedAnswer(true);
+    setTimeout(() => setCopiedAnswer(false), 2000);
+  };
+
+  const handleCopyChunk = (idx: number, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedChunkIdx(idx);
+    setTimeout(() => setCopiedChunkIdx(null), 2000);
   };
 
   const renderCitedAnswer = (text: string) => {
@@ -129,13 +203,19 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
       const match = part.match(/^\[(\d+)\]$/);
       if (match) {
         const citationNum = parseInt(match[1], 10);
+        const chunk = result?.chunks[citationNum - 1];
+        const paperId = chunk?.metadata?.paper_id;
         return (
           <button
             key={idx}
             type="button"
             onClick={() => handleCitationClick(citationNum)}
-            className="mx-1 inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500 hover:text-white transition cursor-pointer"
-            title={`Jump to Source Passage [${citationNum}]`}
+            title={
+              paperId
+                ? `Inspect source [${citationNum}] (arXiv:${paperId})`
+                : `Jump to passage [${citationNum}]`
+            }
+            className="mx-0.5 inline-flex items-center px-1.5 py-0.2 rounded text-[11px] font-mono font-medium bg-accent-soft text-accent border border-accent-border hover:bg-accent hover:text-canvas transition cursor-pointer align-baseline"
           >
             [{citationNum}]
           </button>
@@ -145,322 +225,601 @@ export const ResearchAssistant: React.FC<ResearchAssistantProps> = ({
     });
   };
 
+  const activeCollectionMeta = getCollectionMeta(collection);
+  const activeStrategyMeta = getStrategyMeta(strategy);
+
+  const uniquePapersCount = useMemo(() => {
+    if (!result) return 0;
+    const ids = new Set(
+      result.chunks
+        .map((c) => c.metadata?.paper_id)
+        .filter((id): id is string => Boolean(id))
+    );
+    return ids.size;
+  }, [result]);
+
+  const filteredChunks = useMemo(() => {
+    if (!result) return [];
+    const term = passageFilter.trim().toLowerCase();
+    return result.chunks
+      .map((chunk, originalIndex) => ({ chunk, originalIndex }))
+      .filter(({ chunk }) => {
+        if (!term) return true;
+        const pid = String(chunk.metadata?.paper_id || "").toLowerCase();
+        const title = String(
+          chunk.metadata?.paper_title || chunk.metadata?.title || ""
+        ).toLowerCase();
+        return (
+          chunk.document.toLowerCase().includes(term) ||
+          pid.includes(term) ||
+          title.includes(term)
+        );
+      });
+  }, [result, passageFilter]);
+
   return (
     <div className="space-y-6">
-      {/* Search & Configuration Bar */}
+      {/* Page Header */}
+      <div className="border-b border-hairline pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="font-serif text-2xl font-semibold text-ink-primary tracking-tight">
+            Literature Query & Citation Workbench
+          </h1>
+          <p className="text-xs text-ink-secondary mt-1">
+            Query 20 full-length arXiv papers across configurable chunking indices and retrieval pipelines.
+          </p>
+        </div>
+        <div className="font-mono text-[11px] text-ink-muted">
+          2,735 indexed vectors · BAAI/bge-small-en-v1.5
+        </div>
+      </div>
+
+      {/* Query & Pipeline Configuration Panel */}
       <form
-        onSubmit={handleSearch}
-        className="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4 shadow-xl backdrop-blur"
+        onSubmit={handleSubmit}
+        className="bg-surface border border-hairline rounded-lg p-4 sm:p-5 space-y-4"
       >
-        <div className="relative">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask an academic research question over indexed arXiv papers..."
-            className="w-full bg-slate-950 border border-slate-700/80 rounded-lg pl-11 pr-32 py-3.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-sm transition"
-          />
-          <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-4" />
+        {/* Search Input Row */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-3.5" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Ask a research question over the indexed arXiv literature..."
+              className="w-full bg-canvas border border-hairline rounded-md pl-10 pr-3 py-2.5 text-sm text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent transition"
+            />
+          </div>
           <button
             type="submit"
-            disabled={loading || !query.trim()}
-            className="absolute right-2 top-2 bottom-2 px-5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium rounded-md flex items-center gap-2 transition cursor-pointer"
+            disabled={loading || query.trim().length < 3}
+            className="px-5 py-2.5 bg-accent hover:bg-accent-hover disabled:opacity-45 text-canvas text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
           >
             {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Retrieving
+              </>
             ) : (
-              <Sparkles className="w-4 h-4" />
+              <>
+                Search Corpus
+                <ArrowRight className="w-4 h-4" />
+              </>
             )}
-            Run Query
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-1">
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Chunking Collection
+        {/* Retrieval Parameters Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-3 border-t border-hairline">
+          <div className="lg:col-span-4">
+            <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+              Chunking Index
             </label>
             <select
               value={collection}
               onChange={(e) => setCollection(e.target.value as CollectionType)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-canvas border border-hairline rounded-md px-2.5 py-2 text-xs text-ink-primary focus:outline-none focus:border-accent"
             >
-              <option value="arxiv_semantic_512">
-                Semantic Bounded (Cosine 20th Pct)
-              </option>
-              <option value="arxiv_overlap_512_128">
-                Overlap (512 tok / 128 stride)
-              </option>
-              <option value="arxiv_fixed_512">
-                Fixed-Size (512 tok / 0 overlap)
-              </option>
-              <option value="arxiv_wholedoc">Whole-Document Baseline</option>
+              {COLLECTION_METADATA.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label} ({c.chunkRule})
+                </option>
+              ))}
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Retrieval Strategy
+          <div className="lg:col-span-4">
+            <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+              Retrieval Pipeline
             </label>
             <select
               value={strategy}
               onChange={(e) => setStrategy(e.target.value as StrategyType)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-canvas border border-hairline rounded-md px-2.5 py-2 text-xs text-ink-primary focus:outline-none focus:border-accent"
             >
-              <option value="hybrid_rerank">
-                Hybrid (BM25+RRF) + Cross-Encoder Rerank
-              </option>
-              <option value="hybrid">Hybrid (Dense + BM25 + RRF k=60)</option>
-              <option value="dense">Dense Only (BGE-Small Cosine)</option>
+              {STRATEGY_METADATA.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Top-K Passages
+          <div className="lg:col-span-2">
+            <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+              Passages (Top-K)
             </label>
-            <select
-              value={topK}
-              onChange={(e) => setTopK(Number(e.target.value))}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
-            >
-              <option value={3}>Top-3 Chunks</option>
-              <option value={5}>Top-5 Chunks</option>
-              <option value={10}>Top-10 Chunks</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Synthesis Mode
-            </label>
-            <div className="flex items-center h-[38px]">
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={generateAnswer}
-                  onChange={(e) => setGenerateAnswer(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-950 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-                />
-                Generate Answer (Groq LLM)
-              </label>
+            <div className="flex rounded-md border border-hairline bg-canvas p-0.5">
+              {[3, 5, 10].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setTopK(k)}
+                  className={`flex-1 py-1.5 text-xs font-mono rounded-sm transition cursor-pointer ${
+                    topK === k
+                      ? "bg-inset text-ink-primary font-semibold border border-hairline-strong"
+                      : "text-ink-muted hover:text-ink-primary"
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
             </div>
           </div>
+
+          <div className="lg:col-span-2 flex flex-col justify-end">
+            <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-hairline bg-canvas cursor-pointer select-none">
+              <span className="text-xs text-ink-secondary">LLM Synthesis</span>
+              <input
+                type="checkbox"
+                checked={generateAnswer}
+                onChange={(e) => setGenerateAnswer(e.target.checked)}
+                className="rounded border-hairline-strong bg-surface text-accent focus:ring-accent h-3.5 w-3.5"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Active Pipeline Execution Trace */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 font-mono">
+            <span className="text-ink-secondary">{activeCollectionMeta.shortLabel}</span>
+            <span>→</span>
+            {activeStrategyMeta.pipeline.map((step, i) => (
+              <React.Fragment key={step}>
+                <span className="px-1.5 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary">
+                  {step}
+                </span>
+                {i < activeStrategyMeta.pipeline.length - 1 && <span>→</span>}
+              </React.Fragment>
+            ))}
+            {generateAnswer && (
+              <>
+                <span>→</span>
+                <span className="px-1.5 py-0.5 rounded bg-canvas border border-hairline text-accent">
+                  Groq Cited Brief
+                </span>
+              </>
+            )}
+          </div>
+          <span className="font-mono text-[10px]">
+            {activeCollectionMeta.totalChunks.toLocaleString()} chunks · ~{activeCollectionMeta.avgTokens.toLocaleString()} tok/chunk
+          </span>
         </div>
       </form>
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-950/40 border border-red-800 text-red-200 px-4 py-3 rounded-xl text-sm flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-semibold block">Query Execution Error</span>
-            <span className="text-xs text-red-300">{error}</span>
+        <div className="bg-crimson-soft border border-crimson/35 text-ink-primary px-4 py-3 rounded-lg text-xs flex items-start gap-3">
+          <AlertCircle className="w-4 h-4 text-crimson shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-semibold text-crimson">Query failed</div>
+            <div className="text-ink-secondary leading-relaxed">{error}</div>
           </div>
         </div>
       )}
 
-      {/* Empty Initial State */}
+      {/* Initial Empty State with Corpus Sample Queries */}
       {!result && !loading && !error && (
-        <div className="text-center py-16 px-4 border border-dashed border-slate-800 rounded-2xl bg-slate-900/30">
-          <FileText className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-300">
-            No Active Query Result
-          </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-            Submit a question above to execute real-time retrieval across indexed
-            arXiv research papers, view ranked source passages, and inspect stage latencies.
-          </p>
-        </div>
-      )}
+        <div className="bg-surface border border-hairline rounded-lg p-6 space-y-5">
+          <div>
+            <h2 className="text-sm font-semibold text-ink-primary">
+              Explore the Indexed arXiv Corpus
+            </h2>
+            <p className="text-xs text-ink-secondary mt-1 max-w-2xl leading-relaxed">
+              Run a query above or test one of the benchmarked research questions below.
+              Every synthesized claim cites retrieved passages inline so you can inspect the exact source excerpt.
+            </p>
+          </div>
 
-      {/* Loading Skeleton */}
-      {loading && (
-        <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 text-center space-y-3">
-          <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mx-auto" />
-          <p className="text-sm font-medium text-slate-300">
-            Retrieving & Reranking Passages...
-          </p>
-          <p className="text-xs text-slate-500 font-mono">
-            {collection} | {strategy} | top_k={topK}
-          </p>
-        </div>
-      )}
-
-      {/* Results View */}
-      {result && !loading && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Synthesis & Telemetry */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4 shadow-lg">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-indigo-400" />
-                  <h3 className="font-semibold text-slate-100 text-sm">
-                    Grounded Literature Synthesis
-                  </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {CORPUS_SAMPLE_QUERIES.map((sample) => (
+              <button
+                key={sample.label}
+                type="button"
+                onClick={() => handleSampleClick(sample.query)}
+                className="text-left p-3.5 rounded-md bg-canvas hover:bg-inset border border-hairline hover:border-hairline-strong transition cursor-pointer group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-accent">
+                    {sample.label}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-accent transition" />
                 </div>
-                <div className="flex items-center gap-2">
-                  {isSupabaseConfigured && (
+                <p className="text-xs text-ink-primary mt-1.5 leading-relaxed">
+                  {sample.query}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Loading State */}
+      {loading && (
+        <div className="bg-surface border border-hairline rounded-lg p-8 space-y-3">
+          <div className="flex items-center gap-3 text-sm font-medium text-ink-primary">
+            <Loader2 className="w-4 h-4 text-accent animate-spin" />
+            <span>
+              Executing {activeStrategyMeta.shortLabel} retrieval on{" "}
+              <code className="font-mono text-accent">{collection}</code> (top-{topK})
+            </span>
+          </div>
+          <div className="text-xs text-ink-secondary font-mono pl-7 space-y-1">
+            <div>1. Encoding query with BAAI/bge-small-en-v1.5</div>
+            <div>
+              2. Scoring candidates ({activeStrategyMeta.pipeline.join(" + ")})
+            </div>
+            {generateAnswer && (
+              <div>3. Synthesizing inline-cited research brief via Groq</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Results Workspace */}
+      {result && !loading && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Synthesized Research Brief */}
+          <section className="lg:col-span-7 bg-surface border border-hairline rounded-lg overflow-hidden">
+            {/* Brief Toolbar */}
+            <div className="px-5 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-3 bg-inset/40">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-semibold text-ink-primary">
+                  Synthesized Brief
+                </span>
+                <span className="text-ink-muted">·</span>
+                <span className="font-mono text-[11px] text-ink-secondary">
+                  {getCollectionMeta(result.collection).shortLabel} /{" "}
+                  {getStrategyMeta(result.strategy).shortLabel}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {result.answer && (
+                  <button
+                    type="button"
+                    onClick={handleCopyAnswer}
+                    className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded border border-hairline bg-canvas hover:bg-inset text-ink-secondary hover:text-ink-primary transition cursor-pointer"
+                  >
+                    {copiedAnswer ? (
+                      <>
+                        <Check className="w-3 h-3 text-sage" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {isSupabaseConfigured && (
+                  <div className="flex items-center gap-1.5">
+                    {user && userCollections.length > 0 && (
+                      <select
+                        value={targetCollectionId}
+                        onChange={(e) => setTargetCollectionId(e.target.value)}
+                        aria-label="Assign to saved collection"
+                        className="bg-canvas border border-hairline rounded px-2 py-1 text-[11px] text-ink-secondary focus:outline-none focus:border-accent max-w-[130px]"
+                      >
+                        <option value="">No collection</option>
+                        {userCollections.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <button
                       type="button"
                       onClick={handleSaveResult}
                       disabled={saving}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded border border-accent-border bg-accent-soft hover:bg-accent/20 text-accent transition cursor-pointer disabled:opacity-50"
                     >
                       {savedOk ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <Check className="w-3 h-3 text-sage" />
                           Saved
                         </>
                       ) : (
                         <>
-                          <Bookmark className="w-3.5 h-3.5" />
-                          {user ? "Save Result" : "Sign in to Save"}
+                          <Bookmark className="w-3 h-3" />
+                          {user ? "Save" : "Sign in to Save"}
                         </>
                       )}
                     </button>
-                  )}
-                  <span className="text-xs font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                    {result.answer ? "Groq Llama-3.3-70B" : "Retrieval Only Mode"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="prose prose-invert max-w-none text-slate-200 leading-relaxed whitespace-pre-line text-sm font-sans">
-                {result.answer ? (
-                  renderCitedAnswer(result.answer)
-                ) : (
-                  <span className="text-slate-400 italic">
-                    Answer generation was bypassed. Retrieved context passages are
-                    listed in the right-hand panel.
-                  </span>
+                  </div>
                 )}
               </div>
+            </div>
 
-              {/* Latency Telemetry Breakdown */}
-              <div className="pt-4 border-t border-slate-800/80 flex flex-wrap gap-2 items-center text-xs font-mono">
-                <span className="flex items-center gap-1 text-slate-400 mr-1">
-                  <Clock className="w-3.5 h-3.5 text-indigo-400" /> Latency:
-                </span>
-                <span className="bg-slate-950 border border-slate-800 px-2 py-1 rounded text-slate-300">
-                  Embed:{" "}
+            {saveError && (
+              <div className="px-5 py-2 bg-crimson-soft border-b border-crimson/30 text-[11px] text-crimson">
+                Could not save query: {saveError}
+              </div>
+            )}
+
+            {/* Query Title & Editorial Answer Body */}
+            <div className="p-5 sm:p-6 space-y-5">
+              <div className="border-b border-hairline pb-4">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-ink-muted mb-1">
+                  Research Question
+                </div>
+                <h2 className="font-serif text-lg font-medium text-ink-primary leading-snug">
+                  {result.query}
+                </h2>
+              </div>
+
+              {result.answer ? (
+                <div className="font-serif text-[15.5px] leading-[1.78] text-ink-primary whitespace-pre-line">
+                  {renderCitedAnswer(result.answer)}
+                </div>
+              ) : (
+                <div className="p-4 rounded-md bg-canvas border border-hairline text-xs text-ink-secondary leading-relaxed">
+                  LLM synthesis was skipped for this run. Inspect the{" "}
+                  <span className="font-mono text-ink-primary">
+                    {result.chunks.length}
+                  </span>{" "}
+                  ranked source passages in the evidence panel.
+                </div>
+              )}
+            </div>
+
+            {/* Execution Latency Footer */}
+            <div className="px-5 py-3 border-t border-hairline bg-canvas/50 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-mono tabular-nums text-ink-secondary">
+              <span className="text-ink-muted uppercase text-[10px]">
+                Timings
+              </span>
+              <span>
+                Embed:{" "}
+                <strong className="text-ink-primary font-medium">
                   {(
                     result.timings.embedding_ms ??
                     result.timings.query_embedding_ms ??
                     0
-                  ).toFixed(2)}
+                  ).toFixed(1)}
                   ms
-                </span>
-                <span className="bg-slate-950 border border-slate-800 px-2 py-1 rounded text-slate-300">
-                  Dense:{" "}
+                </strong>
+              </span>
+              <span>
+                Dense:{" "}
+                <strong className="text-ink-primary font-medium">
                   {(
                     result.timings.dense_ms ??
                     result.timings.dense_search_ms ??
                     0
-                  ).toFixed(2)}
+                  ).toFixed(1)}
                   ms
-                </span>
-                <span className="bg-slate-950 border border-slate-800 px-2 py-1 rounded text-slate-300">
-                  BM25:{" "}
+                </strong>
+              </span>
+              <span>
+                BM25:{" "}
+                <strong className="text-ink-primary font-medium">
                   {(
                     result.timings.sparse_bm25_ms ??
                     result.timings.sparse_search_ms ??
                     0
-                  ).toFixed(2)}
+                  ).toFixed(1)}
                   ms
-                </span>
-                {result.timings.rerank_ms !== undefined &&
-                  result.timings.rerank_ms > 0 && (
-                    <span className="bg-slate-950 border border-slate-800 px-2 py-1 rounded text-amber-300">
-                      Rerank: {result.timings.rerank_ms.toFixed(2)}ms
-                    </span>
-                  )}
-                {result.timings.generation_ms !== undefined &&
-                  result.timings.generation_ms > 0 && (
-                    <span className="bg-slate-950 border border-slate-800 px-2 py-1 rounded text-emerald-300">
-                      LLM: {result.timings.generation_ms.toFixed(2)}ms
-                    </span>
-                  )}
-                <span className="bg-indigo-950/60 border border-indigo-700/50 px-2 py-1 rounded text-indigo-300 font-semibold">
-                  Total:{" "}
+                </strong>
+              </span>
+              {result.timings.rerank_ms !== undefined &&
+                result.timings.rerank_ms > 0 && (
+                  <span>
+                    Rerank:{" "}
+                    <strong className="text-ochre font-medium">
+                      {result.timings.rerank_ms.toFixed(1)}ms
+                    </strong>
+                  </span>
+                )}
+              {result.timings.generation_ms !== undefined &&
+                result.timings.generation_ms > 0 && (
+                  <span>
+                    LLM:{" "}
+                    <strong className="text-sage font-medium">
+                      {result.timings.generation_ms.toFixed(0)}ms
+                    </strong>
+                  </span>
+                )}
+              <span className="ml-auto text-ink-primary">
+                Total:{" "}
+                <strong>
                   {(
                     result.timings.total_ms ??
                     result.timings.total_retrieval_ms ??
                     0
-                  ).toFixed(1)}
+                  ).toFixed(0)}
                   ms
-                </span>
+                </strong>
+              </span>
+            </div>
+          </section>
+
+          {/* Right Column: Ranked Supporting Evidence */}
+          <aside className="lg:col-span-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-accent" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                  Supporting Evidence ({result.chunks.length})
+                </h3>
               </div>
-            </div>
-          </div>
-
-          {/* Right Column: Retrieved Passages */}
-          <div className="lg:col-span-5 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-indigo-400" />
-                Retrieved Passages ({result.chunks.length})
+              <span className="font-mono text-[11px] text-ink-muted">
+                {uniquePapersCount} {uniquePapersCount === 1 ? "paper" : "papers"}
               </span>
-              <span className="font-mono text-slate-500 text-[11px]">
-                Click passage or citation [X] to locate
-              </span>
-            </h3>
-
-            <div className="space-y-3 max-h-[680px] overflow-y-auto pr-1">
-              {result.chunks.map((chunk, i) => {
-                const isHighlighted = activeChunkIndex === i;
-                const paperId = String(chunk.metadata?.paper_id || "Unknown");
-                const cleanArxivId = paperId.replace(/v\d+$/, "");
-
-                return (
-                  <div
-                    key={chunk.id || i}
-                    ref={(el) => {
-                      chunkRefs.current[i] = el;
-                    }}
-                    onClick={() => setActiveChunkIndex(i)}
-                    className={`cursor-pointer rounded-xl p-4 border transition duration-200 ${
-                      isHighlighted
-                        ? "bg-indigo-950/40 border-indigo-500 ring-2 ring-indigo-500/40"
-                        : "bg-slate-900/80 border-slate-800 hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 text-xs font-mono font-bold rounded bg-indigo-600 text-white">
-                          [{i + 1}]
-                        </span>
-                        <span className="text-xs font-mono text-slate-300">
-                          arXiv:{paperId}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-emerald-400 bg-emerald-950/50 border border-emerald-800/60 px-2 py-0.5 rounded">
-                          score: {Number(chunk.score ?? 0).toFixed(4)}
-                        </span>
-                        {paperId !== "Unknown" && (
-                          <a
-                            href={`https://arxiv.org/abs/${cleanArxivId}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-slate-400 hover:text-indigo-400 p-1"
-                            title="Open paper on arXiv"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed font-sans line-clamp-6 hover:line-clamp-none transition-all">
-                      {chunk.document}
-                    </p>
-                  </div>
-                );
-              })}
             </div>
-          </div>
+
+            {result.chunks.length > 2 && (
+              <div className="relative">
+                <Filter className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={passageFilter}
+                  onChange={(e) => setPassageFilter(e.target.value)}
+                  placeholder="Filter passages by keyword, title, or arXiv ID..."
+                  className="w-full bg-surface border border-hairline rounded-md pl-8 pr-3 py-1.5 text-xs text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent"
+                />
+              </div>
+            )}
+
+            <div className="space-y-2.5 lg:max-h-[760px] lg:overflow-y-auto pr-0.5">
+              {filteredChunks.length === 0 ? (
+                <div className="p-6 text-center bg-surface border border-hairline rounded-lg text-xs text-ink-muted">
+                  No retrieved passages match &ldquo;{passageFilter}&rdquo;.
+                </div>
+              ) : (
+                filteredChunks.map(({ chunk, originalIndex }) => {
+                  const isHighlighted = activeChunkIndex === originalIndex;
+                  const isExpanded = Boolean(expandedChunks[originalIndex]);
+                  const paperId = String(chunk.metadata?.paper_id || "Unknown");
+                  const paperTitle =
+                    chunk.metadata?.paper_title || chunk.metadata?.title;
+                  const cleanArxivId = paperId.replace(/v\d+$/, "");
+                  const tokenCount = chunk.metadata?.token_count;
+                  const chunkIndex = chunk.metadata?.chunk_index;
+
+                  return (
+                    <article
+                      key={chunk.id || originalIndex}
+                      ref={(el) => {
+                        chunkRefs.current[originalIndex] = el as HTMLDivElement | null;
+                      }}
+                      onClick={() => setActiveChunkIndex(originalIndex)}
+                      className={`rounded-lg p-4 border transition cursor-pointer ${
+                        isHighlighted
+                          ? "bg-inset border-accent"
+                          : "bg-surface border-hairline hover:border-hairline-strong"
+                      }`}
+                    >
+                      {/* Citation & Paper Header */}
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded bg-accent-soft text-accent border border-accent-border">
+                              [{originalIndex + 1}]
+                            </span>
+                            <span className="text-[11px] font-mono text-ink-secondary">
+                              arXiv:{paperId}
+                            </span>
+                            {chunkIndex !== undefined && (
+                              <span className="text-[10px] font-mono text-ink-muted">
+                                chunk #{chunkIndex}
+                              </span>
+                            )}
+                            {tokenCount !== undefined && (
+                              <span className="text-[10px] font-mono text-ink-muted">
+                                {tokenCount} tok
+                              </span>
+                            )}
+                          </div>
+                          {paperTitle && paperTitle !== "Unknown Title" && (
+                            <h4 className="text-xs font-semibold text-ink-primary leading-snug">
+                              {String(paperTitle)}
+                            </h4>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] font-mono tabular-nums text-sage bg-sage-soft px-1.5 py-0.5 rounded">
+                            {Number(chunk.score ?? 0).toFixed(4)}
+                          </span>
+                          {paperId !== "Unknown" && (
+                            <a
+                              href={`https://arxiv.org/abs/${cleanArxivId}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              title="Open paper on arXiv"
+                              className="p-1 text-ink-muted hover:text-accent transition"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Excerpt Body */}
+                      <p
+                        className={`text-xs text-ink-secondary leading-relaxed ${
+                          isExpanded ? "" : "line-clamp-5"
+                        }`}
+                      >
+                        {chunk.document}
+                      </p>
+
+                      {/* Card Actions */}
+                      <div className="mt-2.5 pt-2 border-t border-hairline/70 flex items-center justify-between text-[11px]">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedChunks((prev) => ({
+                              ...prev,
+                              [originalIndex]: !prev[originalIndex],
+                            }));
+                          }}
+                          className="inline-flex items-center gap-1 text-ink-muted hover:text-ink-primary transition cursor-pointer"
+                        >
+                          {isExpanded ? (
+                            <>
+                              <ChevronUp className="w-3 h-3" /> Collapse
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3 h-3" /> Read full excerpt
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopyChunk(originalIndex, chunk.document);
+                          }}
+                          className="inline-flex items-center gap-1 text-ink-muted hover:text-ink-primary transition cursor-pointer"
+                        >
+                          {copiedChunkIdx === originalIndex ? (
+                            <>
+                              <Check className="w-3 h-3 text-sage" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" /> Copy excerpt
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          </aside>
         </div>
       )}
     </div>

@@ -27,7 +27,9 @@ export interface RetrievedChunk {
   document: string;
   metadata: {
     paper_id?: string;
+    paper_title?: string;
     title?: string;
+    chunk_strategy?: string;
     chunk_index?: number;
     token_count?: number;
     [key: string]: unknown;

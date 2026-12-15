@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Loader2, Lock, Mail, AlertCircle, CheckCircle } from "lucide-react";
+import { X, Loader2, Lock, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 interface AuthModalProps {
@@ -44,7 +44,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         if (data.session) {
           onClose();
         } else {
-          setMessage("Account created! Check your email to confirm your address before signing in.");
+          setMessage("Account created. Check your inbox to confirm your email before signing in.");
         }
       }
     } catch (err: unknown) {
@@ -55,72 +55,81 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-5">
-        <div className="flex items-center justify-between">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+    >
+      <div className="bg-surface border border-hairline-strong rounded-lg w-full max-w-md p-6 space-y-5">
+        <div className="flex items-start justify-between border-b border-hairline pb-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-100">
-              {mode === "signin" ? "Sign In to ResearchGPT" : "Create Account"}
+            <h2
+              id="auth-modal-title"
+              className="font-serif text-xl font-semibold text-ink-primary"
+            >
+              {mode === "signin" ? "Sign in to ResearchGPT" : "Create research account"}
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Save collections, queries, and synthesized literature notes
+            <p className="text-xs text-ink-secondary mt-1">
+              Sync collection presets and saved literature notes via Supabase.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Close authentication modal"
+            className="text-ink-muted hover:text-ink-primary p-1 rounded hover:bg-inset transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Email Address
+            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+              Email address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="researcher@university.edu"
-                className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                placeholder="researcher@institution.edu"
+                className="w-full pl-9 pr-3 py-2 bg-canvas border border-hairline rounded-md text-sm text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent transition"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                placeholder="Minimum 6 characters"
+                className="w-full pl-9 pr-3 py-2 bg-canvas border border-hairline rounded-md text-sm text-ink-primary placeholder-ink-muted focus:outline-none focus:border-accent transition"
               />
             </div>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 text-xs text-red-400 bg-red-950/40 border border-red-900/60 rounded-lg p-3">
+            <div className="flex items-start gap-2 text-xs text-crimson bg-crimson-soft border border-crimson/30 rounded-md p-3">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {message && (
-            <div className="flex items-start gap-2 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-900/60 rounded-lg p-3">
-              <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 text-xs text-sage bg-sage-soft border border-sage/30 rounded-md p-3">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{message}</span>
             </div>
           )}
@@ -128,17 +137,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 px-4 bg-accent hover:bg-accent-hover disabled:opacity-50 text-canvas text-sm font-semibold rounded-md transition flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {mode === "signin" ? "Sign In" : "Create Account"}
           </button>
         </form>
 
-        <div className="text-center text-xs text-slate-400 pt-2 border-t border-slate-800">
+        <div className="text-center text-xs text-ink-secondary pt-3 border-t border-hairline">
           {mode === "signin" ? (
             <>
-              Don&apos;t have an account?{" "}
+              New to ResearchGPT?{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -146,14 +155,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   setError(null);
                   setMessage(null);
                 }}
-                className="text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer"
+                className="text-accent hover:text-accent-hover font-medium cursor-pointer"
               >
-                Sign Up
+                Create an account
               </button>
             </>
           ) : (
             <>
-              Already have an account?{" "}
+              Already registered?{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -161,9 +170,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   setError(null);
                   setMessage(null);
                 }}
-                className="text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer"
+                className="text-accent hover:text-accent-hover font-medium cursor-pointer"
               >
-                Sign In
+                Sign in
               </button>
             </>
           )}
@@ -174,4 +183,3 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 };
 
 export default AuthModal;
-
